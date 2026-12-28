@@ -1,5 +1,6 @@
 #![allow(dead_code)]
 
+use crate::hw::board_db::{self, BoardMatchKind, BoardProfile, ThermalProfileStyle};
 use std::collections::VecDeque;
 use std::fmt::Write as _;
 use std::sync::Mutex;
@@ -127,12 +128,30 @@ impl FanMode {
     /// via `GPU_SET_POWER` `0x22` cTGP/PPAB).
     pub fn wire_byte_for_board(self, policy: ThermalPolicyVersion, victus_s_thermal: bool) -> u8 {
         if victus_s_thermal {
-            match self {
-                Self::Performance => 0x01,
-                Self::Default | Self::Cool => 0x00,
-            }
+            self.wire_byte_for_style(policy, ThermalProfileStyle::VictusS)
         } else {
             self.wire_byte(policy)
+        }
+    }
+
+    /// Resolves wire byte using the board's verified [`ThermalProfileStyle`] convention.
+    pub fn wire_byte_for_style(
+        self,
+        policy: ThermalPolicyVersion,
+        style: ThermalProfileStyle,
+    ) -> u8 {
+        match style {
+            ThermalProfileStyle::Standard => self.wire_byte(policy),
+            ThermalProfileStyle::ForceV0 => self.wire_byte(ThermalPolicyVersion::V0),
+            ThermalProfileStyle::Victus => match self {
+                Self::Default => 0x00,
+                Self::Performance => 0x01,
+                Self::Cool => 0x03,
+            },
+            ThermalProfileStyle::VictusS => match self {
+                Self::Performance => 0x01,
+                Self::Default | Self::Cool => 0x00,
+            },
         }
     }
 }
@@ -345,14 +364,15 @@ pub fn parse_fan_rpm_buffer(buf: &[u8]) -> Option<(u16, u16)> {
     None
 }
 
-/// Board-specific hardware safety quirks verified from community field evidence.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+/// Board-specific hardware safety quirks verified from community field evidence
+/// (OmenCore `ModelCapabilityDatabase` / `KeyboardModelDatabase` + Linux `hp-wmi.c`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BoardQuirks {
     /// Whether `SetFanLevel(0, 0)` after `SetFanMode(Default)` is safe on V1 firmware.
     /// `false` on `8BD4` (Victus 16-s0xxx): `SetFanLevel(0, 0)` can stall fans at 0 RPM.
     pub allow_v1_floor_clear: bool,
     /// Single-zone keyboards expecting `[count=1, R, G, B]` at offset 1 (no 24-byte pad).
-    /// Confirmed on `8BD4` (Victus 16-s0xxx).
+    /// Confirmed on `8BD4` (Victus 16-s0xxx) and `8C9C` (Victus 16 2023/2024 AMD).
     pub one_zone_color_after_count: bool,
     /// Four-zone keyboards expecting 12 RGB bytes at offset 1 (no 24-byte pad).
     /// Confirmed on `8BCD`.
@@ -362,43 +382,73 @@ pub struct BoardQuirks {
     /// HP Victus-S thermal profile boards (`hp-wmi.c` `victus_s_board_params`):
     /// `0x1A` uses `0x00` (Default/Eco) and `0x01` (Performance) + `0x22` GPU cTGP/PPAB.
     pub victus_s_thermal: bool,
+    /// Resolved HP WMI `0x1A` thermal wire-byte convention for this board.
+    pub thermal_style: ThermalProfileStyle,
+    /// Optional verified per-board maximum WMI fan level ceiling (e.g. `63` on `8BCD`,
+    /// `60` on `8D87`/`8A43`, `45` on `8E10`, `100` on `8BAB`/`8D41`/`8D42`).
+    pub max_fan_level: Option<u8>,
+    /// Default physical fan count used when firmware `FanCount (0x10)` does not reply.
+    pub default_fan_count: u8,
+    /// True on HP OMEN Desktop chassis where firmware fan writes must be blocked for safety.
+    pub fan_writes_blocked: bool,
+}
+
+impl Default for BoardQuirks {
+    fn default() -> Self {
+        Self {
+            allow_v1_floor_clear: false,
+            one_zone_color_after_count: false,
+            four_zone_color_after_count: false,
+            victus_tachometer: false,
+            victus_s_thermal: false,
+            thermal_style: ThermalProfileStyle::Standard,
+            max_fan_level: None,
+            default_fan_count: 2,
+            fan_writes_blocked: false,
+        }
+    }
 }
 
 impl BoardQuirks {
     pub fn for_board(board_id: &str, bios_version: &str) -> Self {
+        Self::for_hardware(board_id, "", bios_version)
+    }
+
+    /// Resolves board safety quirks from `(board_id, model_name, bios_version)`.
+    ///
+    /// Exact and disambiguated board-ID matches apply all verified per-board quirks.
+    /// Model-name-pattern-only matches stay conservative (fan count + desktop guard only)
+    /// so unconfirmed boards never inherit risky per-board write overrides.
+    pub fn for_hardware(board_id: &str, model_name: &str, bios_version: &str) -> Self {
         let board = board_id.trim().to_ascii_uppercase();
         let bios = bios_version.trim().to_ascii_uppercase();
-        match board.as_str() {
-            "8BD4" => Self {
-                allow_v1_floor_clear: false,
-                one_zone_color_after_count: true,
-                four_zone_color_after_count: false,
-                victus_tachometer: false,
-                victus_s_thermal: true,
-            },
-            "8BBE" | "8BD5" | "8C78" | "8C99" | "8C9C" => Self {
-                allow_v1_floor_clear: false,
-                one_zone_color_after_count: false,
-                four_zone_color_after_count: false,
-                victus_tachometer: false,
-                victus_s_thermal: true,
-            },
-            "8BCD" => Self {
-                allow_v1_floor_clear: false,
-                one_zone_color_after_count: false,
-                four_zone_color_after_count: true,
-                victus_tachometer: false,
-                victus_s_thermal: false,
-            },
-            "8C2F" => Self {
-                allow_v1_floor_clear: false,
-                one_zone_color_after_count: false,
-                four_zone_color_after_count: false,
-                victus_tachometer: bios == "F.08",
-                victus_s_thermal: false,
-            },
-            _ => Self::default(),
+        let mut quirks = Self::default();
+
+        if let Some((profile, match_kind)) = board_db::lookup_board(board_id, model_name) {
+            quirks.default_fan_count = profile.default_fan_count;
+            quirks.fan_writes_blocked = profile.fan_writes_blocked;
+
+            if matches!(
+                match_kind,
+                BoardMatchKind::ExactBoardId | BoardMatchKind::DisambiguatedBoardId
+            ) {
+                quirks.allow_v1_floor_clear = profile.allow_v1_floor_clear;
+                quirks.one_zone_color_after_count = profile.one_zone_color_after_count;
+                quirks.four_zone_color_after_count = profile.four_zone_color_after_count;
+                quirks.thermal_style = profile.thermal_style;
+                quirks.victus_s_thermal = profile.thermal_style == ThermalProfileStyle::VictusS;
+                quirks.max_fan_level = profile.max_fan_level;
+            }
         }
+
+        if board == "8C2F" && bios == "F.08" {
+            quirks.victus_tachometer = true;
+        }
+        if board_db::is_desktop_model_name(model_name) {
+            quirks.fan_writes_blocked = true;
+        }
+
+        quirks
     }
 }
 
@@ -479,6 +529,8 @@ pub struct HardwareCapabilities {
     pub system_design: Option<SystemDesignData>,
     pub adapter_info: Option<AdapterInfo>,
     pub quirks: BoardQuirks,
+    pub board_profile: Option<&'static BoardProfile>,
+    pub board_match: Option<BoardMatchKind>,
 }
 
 impl Default for HardwareCapabilities {
@@ -503,6 +555,8 @@ impl Default for HardwareCapabilities {
             system_design: None,
             adapter_info: None,
             quirks: BoardQuirks::default(),
+            board_profile: None,
+            board_match: None,
         }
     }
 }
@@ -534,10 +588,18 @@ pub struct HpWmiBios {
 impl HpWmiBios {
     /// Connects to `root\wmi` (`hpqBIntM`) and runs a read-only capability probe.
     pub fn open_and_probe() -> Self {
-        let identity = read_hardware_identity();
-        let quirks = BoardQuirks::for_board(&identity.board_id, &identity.bios_version);
+        let mut identity = read_hardware_identity();
+        let matched = board_db::lookup_board(&identity.board_id, &identity.model);
+        let quirks =
+            BoardQuirks::for_hardware(&identity.board_id, &identity.model, &identity.bios_version);
+        if quirks.fan_writes_blocked {
+            identity.is_desktop = true;
+        }
         let mut caps = HardwareCapabilities {
+            fan_count: quirks.default_fan_count,
             quirks,
+            board_profile: matched.map(|(p, _)| p),
+            board_match: matched.map(|(_, k)| k),
             ..HardwareCapabilities::default()
         };
         let mut probes = Vec::new();
@@ -928,12 +990,19 @@ impl HpWmiBios {
             "unsupported".into()
         });
 
-        // Determine MaxFanLevel from ThermalPolicy (V2 = 100%, V0/V1 = 55 krpm)
-        self.capabilities.max_fan_level = if self.capabilities.thermal_policy.is_v2_or_newer() {
-            100
-        } else {
-            55
-        };
+        // Determine MaxFanLevel priority:
+        // 1. Verified per-board MaxFanLevel from board database (e.g. 63 on 8BCD, 60 on 8D87/8A43,
+        //    45 on 8E10, 100 on 8BAB/8D41/8D42, 55 on classic V1 boards).
+        // 2. ThermalPolicy V2+ => 100%, V0/V1 => 55 krpm.
+        self.capabilities.max_fan_level = self.capabilities.quirks.max_fan_level.unwrap_or_else(
+            || {
+                if self.capabilities.thermal_policy.is_v2_or_newer() {
+                    100
+                } else {
+                    55
+                }
+            },
+        );
 
         if !sys_ok && !self.capabilities.supports_fan_level && !self.capabilities.supports_max_fan {
             self.capabilities.wmi_available = false;
@@ -1060,13 +1129,13 @@ impl HpWmiBios {
 
     pub fn set_fan_mode(&self, mode: FanMode) -> Result<(), WmiError> {
         let policy = self.capabilities.thermal_policy;
-        let victus_s = self.capabilities.quirks.victus_s_thermal;
-        let primary_wire = mode.wire_byte_for_board(policy, victus_s);
+        let style = self.capabilities.quirks.thermal_style;
+        let primary_wire = mode.wire_byte_for_style(policy, style);
         match self.try_fan_mode_wire(primary_wire) {
             Ok(()) => Ok(()),
             Err(WmiError::BiosReturnCode { cmd, op, code }) => {
                 // Fallback 1: alternate V0/V1 table if primary wire byte was rejected by BIOS.
-                let alt_wire = if victus_s {
+                let alt_wire = if style != ThermalProfileStyle::Standard {
                     mode.wire_byte(policy)
                 } else {
                     mode.wire_byte(ThermalPolicyVersion::V0)
@@ -1074,9 +1143,9 @@ impl HpWmiBios {
                 if alt_wire != primary_wire && self.try_fan_mode_wire(alt_wire).is_ok() {
                     return Ok(());
                 }
-                // Fallback 2: Some firmwares do not implement Cool (0x50/0x02); fall back to Default.
+                // Fallback 2: Some firmwares do not implement Cool (0x50/0x02/0x03); fall back to Default.
                 if mode == FanMode::Cool {
-                    let def_wire = FanMode::Default.wire_byte_for_board(policy, victus_s);
+                    let def_wire = FanMode::Default.wire_byte_for_style(policy, style);
                     if self.try_fan_mode_wire(def_wire).is_ok() {
                         return Ok(());
                     }
@@ -1408,6 +1477,22 @@ impl HpWmiBios {
         let _ = writeln!(out, "Board ID      : {}", self.identity.board_id);
         let _ = writeln!(out, "BIOS Version  : {}", self.identity.bios_version);
         let _ = writeln!(out, "Desktop Guard : {}", self.identity.is_desktop);
+        if let (Some(profile), Some(kind)) = (self.capabilities.board_profile, self.capabilities.board_match) {
+            let _ = writeln!(
+                out,
+                "Board Profile : {} [{}] ({}, match={})",
+                profile.model_name,
+                profile.board_id,
+                profile.family.as_str(),
+                kind.as_str()
+            );
+        } else {
+            let _ = writeln!(
+                out,
+                "Board Profile : Unlisted (runtime read-only probe defaults; {} profiles in DB)",
+                board_db::board_profile_count()
+            );
+        }
         let _ = writeln!(out);
 
         let c = &self.capabilities;
@@ -1433,12 +1518,14 @@ impl HpWmiBios {
         let _ = writeln!(out, "Keyboard Lighting  : {:?}", c.keyboard_lighting);
         let _ = writeln!(
             out,
-            "Board Quirks       : floor_clear={}, 1z_nopad={}, 4z_nopad={}, victus_tach={}, victus_s_thermal={}",
+            "Board Quirks       : floor_clear={}, 1z_nopad={}, 4z_nopad={}, victus_tach={}, thermal_style={:?}, max_lvl={:?}, desktop_block={}",
             c.quirks.allow_v1_floor_clear,
             c.quirks.one_zone_color_after_count,
             c.quirks.four_zone_color_after_count,
             c.quirks.victus_tachometer,
-            c.quirks.victus_s_thermal
+            c.quirks.thermal_style,
+            c.quirks.max_fan_level,
+            c.quirks.fan_writes_blocked
         );
         let _ = writeln!(out);
 
@@ -1575,7 +1662,7 @@ mod win_com {
     };
     use windows::Win32::System::Registry::{
         RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_LOCAL_MACHINE, KEY_READ,
-        REG_SZ,
+        REG_DWORD, REG_SZ,
     };
     use windows::Win32::System::Variant::{VT_ARRAY, VT_I4, VT_UI1};
     use windows::Win32::System::Wmi::{
@@ -2301,7 +2388,11 @@ mod win_com {
             .unwrap_or_else(|| "Unknown".into());
         let bios_version = read_reg_sz(HKEY_LOCAL_MACHINE, key_path, "BIOSVersion")
             .unwrap_or_else(|| "Unknown".into());
-        let is_desktop = detect_is_desktop_chassis();
+        let reg_enclosure = read_reg_dword(HKEY_LOCAL_MACHINE, key_path, "EnclosureType")
+            .map(|v| (v & 0x7F) as i32);
+        let is_desktop = is_desktop_enclosure_code(reg_enclosure)
+            || crate::hw::board_db::is_desktop_model_name(&model)
+            || detect_is_desktop_chassis();
 
         HardwareIdentity {
             manufacturer,
@@ -2310,6 +2401,10 @@ mod win_com {
             bios_version,
             is_desktop,
         }
+    }
+
+    fn is_desktop_enclosure_code(code: Option<i32>) -> bool {
+        matches!(code, Some(3 | 4 | 5 | 6 | 7 | 13 | 15 | 16))
     }
 
     fn detect_is_desktop_chassis() -> bool {
@@ -2422,6 +2517,34 @@ mod win_com {
             Some(String::from_utf16_lossy(&buf[..end]).trim().to_string())
         }
     }
+
+    fn read_reg_dword(root: HKEY, subkey: &str, value_name: &str) -> Option<u32> {
+        let subkey_h = HSTRING::from(subkey);
+        let value_h = HSTRING::from(value_name);
+        unsafe {
+            let mut hkey = HKEY::default();
+            if RegOpenKeyExW(root, PCWSTR(subkey_h.as_ptr()), 0, KEY_READ, &mut hkey).is_err() {
+                return None;
+            }
+            let mut reg_type = REG_DWORD;
+            let mut value = 0u32;
+            let mut byte_len = std::mem::size_of::<u32>() as u32;
+            let status = RegQueryValueExW(
+                hkey,
+                PCWSTR(value_h.as_ptr()),
+                None,
+                Some(&mut reg_type),
+                Some(&mut value as *mut u32 as *mut u8),
+                Some(&mut byte_len),
+            );
+            let _ = RegCloseKey(hkey);
+            if status.is_ok() && reg_type == REG_DWORD {
+                Some(value)
+            } else {
+                None
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -2493,9 +2616,58 @@ mod tests {
         // Victus-S (8BD4) uses 0x00 Default/Cool and 0x01 Performance
         let q = BoardQuirks::for_board("8BD4", "F.32");
         assert!(q.victus_s_thermal);
+        assert_eq!(q.thermal_style, ThermalProfileStyle::VictusS);
         assert_eq!(FanMode::Default.wire_byte_for_board(ThermalPolicyVersion::V1, q.victus_s_thermal), 0x00);
         assert_eq!(FanMode::Cool.wire_byte_for_board(ThermalPolicyVersion::V1, q.victus_s_thermal), 0x00);
         assert_eq!(FanMode::Performance.wire_byte_for_board(ThermalPolicyVersion::V1, q.victus_s_thermal), 0x01);
+
+        // Forced V0 boards (8607, 8746..874A) always use V0 bytes even if BIOS reports V1
+        let q_v0 = BoardQuirks::for_board("8746", "F.10");
+        assert_eq!(q_v0.thermal_style, ThermalProfileStyle::ForceV0);
+        assert_eq!(FanMode::Default.wire_byte_for_style(ThermalPolicyVersion::V1, q_v0.thermal_style), 0x00);
+        assert_eq!(FanMode::Performance.wire_byte_for_style(ThermalPolicyVersion::V1, q_v0.thermal_style), 0x01);
+        assert_eq!(FanMode::Cool.wire_byte_for_style(ThermalPolicyVersion::V1, q_v0.thermal_style), 0x02);
+
+        // Classic Victus boards (88F8, 8A25, 8A26, 88EE, 8A3D) use 0x03 for Cool/Quiet
+        let q_vic = BoardQuirks::for_board("88F8", "F.20");
+        assert_eq!(q_vic.thermal_style, ThermalProfileStyle::Victus);
+        assert_eq!(FanMode::Default.wire_byte_for_style(ThermalPolicyVersion::V1, q_vic.thermal_style), 0x00);
+        assert_eq!(FanMode::Performance.wire_byte_for_style(ThermalPolicyVersion::V1, q_vic.thermal_style), 0x01);
+        assert_eq!(FanMode::Cool.wire_byte_for_style(ThermalPolicyVersion::V1, q_vic.thermal_style), 0x03);
+    }
+
+    #[test]
+    fn board_quirks_cover_extended_omencore_and_desktop_safety() {
+        // 8BCD: 4-zone no-pad RGB, max fan level 63, safe V1 floor clear
+        let q_8bcd = BoardQuirks::for_board("8BCD", "F.12");
+        assert!(q_8bcd.four_zone_color_after_count);
+        assert!(q_8bcd.allow_v1_floor_clear);
+        assert_eq!(q_8bcd.max_fan_level, Some(63));
+        assert_eq!(q_8bcd.thermal_style, ThermalProfileStyle::Standard);
+
+        // 8C9C: Victus-S + 1-zone no-pad RGB
+        let q_8c9c = BoardQuirks::for_board("8C9C", "F.15");
+        assert!(q_8c9c.victus_s_thermal);
+        assert!(q_8c9c.one_zone_color_after_count);
+
+        // 8C2F BIOS F.08: Victus tachometer quirk
+        assert!(BoardQuirks::for_board("8C2F", "F.08").victus_tachometer);
+        assert!(!BoardQuirks::for_board("8C2F", "F.12").victus_tachometer);
+
+        // 8D87 OMEN MAX 16: max fan level 60; 8E10 OMEN 17: max fan level 45
+        assert_eq!(BoardQuirks::for_board("8D87", "F.07").max_fan_level, Some(60));
+        assert_eq!(BoardQuirks::for_board("8E10", "F.05").max_fan_level, Some(45));
+
+        // Unknown board matching a model pattern stays conservative (no risky write quirks inherited)
+        let q_pat = BoardQuirks::for_hardware("9999", "Victus by HP Gaming Laptop 16-s0999", "F.01");
+        assert!(!q_pat.one_zone_color_after_count);
+        assert!(!q_pat.allow_v1_floor_clear);
+        assert_eq!(q_pat.thermal_style, ThermalProfileStyle::Standard);
+        assert_eq!(q_pat.max_fan_level, None);
+
+        // Desktop model name always blocks fan writes even for an unlisted desktop board ID
+        let q_desk = BoardQuirks::for_hardware("8A96", "OMEN by HP 45L Gaming Desktop GT22-1xxx", "F.20");
+        assert!(q_desk.fan_writes_blocked);
     }
 
     #[test]

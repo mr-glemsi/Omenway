@@ -1,98 +1,104 @@
-<p align="center">
-  <img src="assets/omenway.png" width="96" height="96" alt="Omenway"/>
-</p>
+<div align="center">
+
+<img src="assets/omenway.png" alt="Omenway" width="84" height="84" />
 
 # Omenway
 
-A lightweight, **zero-driver**, native Windows 11 control utility for **HP OMEN** and **HP Victus** laptops — built in **Rust** + **Windows 11 Fluent WebView2 (`wry`)** as a fast, low-memory replacement for HP OMEN Gaming Hub.
+**Your HP laptop. Quiet, fast, under your control.**
 
-> **LEGAL DISCLAIMER (UNOFFICIAL SOFTWARE — AS-IS)**
-> Omenway is an **unofficial, independent open-source project** and is **not affiliated with, endorsed by, or supported by HP Inc.**
-> All hardware, WMI BIOS, fan, power, and keyboard lighting commands are provided **"AS-IS"** without warranty of any kind. Hardware-level settings (such as custom fan curves, thermal failsafe thresholds, and BIOS commands) are used **entirely at your own risk**. The authors and contributors accept no liability for hardware damage, overheating, data loss, or warranty issues.
+A lightweight control utility for HP OMEN and Victus laptops on Windows 11. No account, no ads, no third-party kernel drivers.
 
----
+[**Download for Windows x64**](https://github.com/mr-glemsi/Omenway/releases/latest) · [Release notes](https://github.com/mr-glemsi/Omenway/releases/latest)
 
-## Why Omenway?
+</div>
 
-- **Zero Third-Party Kernel Drivers:** Strictly **NO PawnIO, NO WinRing0, NO custom `.sys` drivers**. All hardware control uses official Windows APIs (`COM/WMI` `hpqBIntM`, `PowrProf`, `ChangeDisplaySettingsEx`, `WM_POWERBROADCAST`, `SetWinEventHook`, Windows Battery IOCTL, `cfgmgr32.dll`, Task Scheduler, `hidapi`, `WinHTTP`) and official NVIDIA `nvml.dll`.
-- **Single `.exe` Architecture:** No separate Windows background service/daemon. Runs from the system tray with event-driven listeners and **drops UI surfaces completely from memory when closed**.
-- **dGPU-Friendly (Zero Hybrid Wakeups):** Launches WebView2 on-demand with `--disable-gpu` (destroying it completely on close for 0 MB idle UI RAM) and queries `cfgmgr32.dll` (`DEVPKEY_Device_PowerData`) before touching NVML — never wakes a sleeping `D3cold` discrete GPU.
+<p align="center">
+  <img src="assets/screenshots/overview.jpg" alt="Omenway Overview dashboard with live temperatures, fan speeds, quick controls, and apps waking the discrete GPU" width="820" />
+</p>
 
----
+<details>
+<summary>More screenshots</summary>
 
-## Core Features
+<br />
 
-- **Power & Performance Profiles:** Silent / Balanced / Performance / Custom synced with HP WMI `ThermalPolicy`, Windows Power Plans (`PowrProf`), and hidden CPU Turbo Boost (`PERFBOOSTMODE`: Off / Efficient / Aggressive).
-- **Smart Fan Engine:**
-  - Editable fan curves for **every profile** (plus independent Custom profile) with live operating dot and safe **Apply** commit.
-  - Wide asymmetric hysteresis (`+5°C` up / `-7°C` down) + response delay (`3s`) to prevent fan sawtoothing.
-  - `Max(CPU, GPU)` trigger, automatic BIOS level scaling displayed as **`% (RPM)`**, **Max Fan** / **Min Fan** quick switches, 45s BIOS watchdog refresh, and automatic **`95°C` Thermal Failsafe**.
-  - Guaranteed **Auto Fan** handback on exit (`Drop`), `std::panic::set_hook`, `Ctrl+C`, Windows shutdown (`WM_QUERYENDSESSION`), and installer upgrade/uninstall.
-- **GPU & Display:** MUX Switch (`hpqBIntM` + `HP_BIOSSetting` fallback, auto-hidden when unsupported), one-click 60 Hz / Max Hz built-in panel toggle (Windows CCD API), and Hybrid-mode dGPU wake `.exe` process list.
-- **Keyboard RGB:** OmenCore-compatible WMI (`0x20009` + `0x2B` topology, including verified `8BD4` 1-zone offset-1 layout and 4-zone layouts) + allowlisted USB HID per-key keyboards (`hidapi`).
-- **Event-Driven Automations:** AC/DC automatic switch (Silent + 60 Hz + keyboard dim on battery, restore on AC), sleep/resume BIOS recovery, `SetWinEventHook` fullscreen game detection + manual `.exe` profile rules, dual-path OMEN hardware key interception (`hpqBEvnt` + `WH_KEYBOARD_LL`), global hotkeys (`Ctrl+Alt+F9/F10/F11`), and non-focus-stealing click-through OSD.
-- **Reliability & Distribution:** Automatic read-only capability probing, reversible HP conflicting service silencer (`HPOmenCap`, `HPAppHelperCap`, etc.), single-instance mutex + Named Pipe CLI bridge, privacy-safe diagnostic dump, atomic config storage (Portable via `portable.flag` or `%AppData%\Omenway`), Task Scheduler UAC-free Admin startup, and silent GitHub Releases updater.
-- **Dual UI, Themes & 8 Languages:** Single-click compact tray popup + double-click full desktop window, Dark / Light / System themes, and built-in `EN`, `TR`, `DE`, `FR`, `ES`, `RU`, `ZH`, `PT` localization.
+<p align="center">
+  <strong>Fan & Power</strong><br />
+  <img src="assets/screenshots/fan-power.jpg" alt="Fan and Power tab with power modes, quick fan switches, and interactive fan curve editor" width="820" />
+</p>
 
-## Explicitly Out of Scope
+<p align="center">
+  <strong>GPU & Display</strong><br />
+  <img src="assets/screenshots/gpu-display.jpg" alt="GPU and Display tab with graphics mode switch, refresh rate toggle, and apps waking the discrete GPU" width="820" />
+</p>
 
-- Fixed 80% battery charge limit (not exposed consistently on consumer HP WMI BIOS).
-- HWiNFO-style 10-minute historical telemetry graphs.
-- Screen/audio-reactive Ambilight RGB (wakes dGPU and consumes CPU).
-- CPU TDP/Watt clamping or undervolting requiring kernel drivers.
+<p align="center">
+  <strong>Keyboard RGB</strong><br />
+  <img src="assets/screenshots/keyboard-rgb.jpg" alt="Keyboard RGB tab with color palette, lighting effects, and brightness presets" width="820" />
+</p>
 
----
+</details>
 
-## Verified Primary Test Hardware
+## Get started
 
-| Field | Verified Value |
-|---|---|
-| Model | `Victus by HP Gaming Laptop 16-s0xxx` |
-| Motherboard ID | `8BD4` |
-| BIOS Version | `F.32` |
-| CPU / GPU | AMD Ryzen 7 7840HS / NVIDIA GeForce RTX 4060 Laptop GPU |
-| OS | Windows 11 (x64) |
+1. **Download Omenway** from [Releases](https://github.com/mr-glemsi/Omenway/releases/latest) on Windows 11 x64 and extract the portable archive anywhere.
+2. **Run as Administrator** so Omenway can communicate with your laptop's built-in hardware controls. You can also enable automatic startup in **Settings**.
+3. **Click the tray icon** for instant profile, fan, and refresh rate switches, or **double-click** to open the full dashboard.
 
----
+> [!NOTE]
+> Omenway is unofficial, independent open-source software and is not affiliated with HP Inc. Hardware and cooling controls are provided as-is and used at your own risk.
 
-## Installation & Usage
+## What you can control
 
-### Installed Mode (Recommended)
-Run `Omenway-Setup-<version>.exe` (Inno Setup). Config is stored atomically in `%AppData%\Omenway\config.json`, and Task Scheduler can be enabled for UAC-free elevated startup (Administrator permission is required for HP BIOS WMI control).
+### Performance and cooling
 
-### Portable Mode
-Extract `Omenway-v<version>-Portable.zip` anywhere. Because `portable.flag` sits beside `omenway.exe`, all config and backups stay inside that folder.
+| Feature | What you can do |
+| --- | --- |
+| **Power profiles** | Switch between Silent, Balanced, Performance, and Custom modes with coordinated Windows power plans and processor boost control. |
+| **Custom fan curves** | Edit temperature-to-fan curves for every profile with smooth hysteresis so fans do not constantly ramp up and down. |
+| **Quick fan modes** | Jump straight to Max Fan, Min Fan, Manual, or Auto from the tray popup or dashboard. |
+| **Built-in thermal safety** | Automatic high-temperature failsafe protection and guaranteed return to automatic fan control when you exit or shut down Windows. |
 
-### CLI Commands (Named Pipe Bridge)
-```powershell
-omenway.exe --diag [--out report.txt]   # Privacy-safe read-only hardware diagnostic dump
-omenway.exe --profile silent            # silent | balanced | performance | custom
-omenway.exe --turbo efficient           # off | efficient | aggressive
-omenway.exe --auto-fan                  # Hand fan control safely back to BIOS Auto
-omenway.exe --status                    # Query live hardware & power status
-omenway.exe --quit                      # Gracefully stop running instance (restores Auto Fan)
-```
+### Display, graphics, and keyboard
 
----
+| Feature | What you can do |
+| --- | --- |
+| **Graphics mode switch** | Switch between Hybrid and Discrete graphics on laptops that include a hardware display switch. |
+| **Refresh rate toggle** | Toggle your built-in display between 60 Hz for battery life and maximum refresh rate for gaming in one click. |
+| **Discrete GPU wake list** | See which running apps are keeping your discrete graphics card awake and close them directly from Omenway. |
+| **Keyboard lighting** | Adjust colors, effects, and brightness on single-zone, four-zone, and compatible per-key keyboards. |
 
-## Building from Source
+### Automations and daily use
 
-Requires Rust (MSVC toolchain on Windows 10/11 x64):
+- **Battery and AC switching** — Automatically shift to Silent mode, 60 Hz, and dimmed keyboard lighting on battery, then restore your plugged-in settings on AC power.
+- **Game profiles** — Switch profiles automatically when fullscreen games or selected apps start, and revert when you exit.
+- **Shortcuts and OMEN key** — Use your laptop's dedicated key or global shortcuts to cycle profiles, toggle Max Fan, or switch refresh rate with a clean on-screen indicator.
+- **Tray popup, themes, and 8 languages** — Fast tray popup for quick changes, Dark / Light / System themes, and full localization in English, Türkçe, Deutsch, Français, Español, Русский, 简体中文, and Português.
+
+## Supported hardware
+
+Omenway detects your laptop's capabilities automatically at startup and includes more than 150 built-in HP motherboard profiles. Unlisted boards start with conservative defaults.
+
+| Hardware | Support |
+| --- | --- |
+| **OMEN 15 / 16 / 17 laptops** | Primary target: power profiles, fan curves, monitoring, keyboard lighting, and graphics switching by model. |
+| **Victus 15 / 16 laptops** | Power profiles, fan curves, monitoring, and keyboard lighting where supported by the model. |
+| **OMEN MAX 16 / 17, OMEN Slim, OMEN Transcend** | Supported through live hardware detection and board profiles; lighting and graphics options depend on firmware support. |
+| **OMEN desktops** | Monitoring and performance modes; fan writes are automatically disabled for safety. |
+| **Other HP and non-HP machines** | Monitoring only; hardware control features are not targeted. |
+
+If your laptop is unlisted, run `omenway.exe --diag --out report.txt` to export a privacy-safe diagnostic report without personal paths or serial numbers.
+
+## Build from source
+
+Requires the Rust MSVC toolchain on Windows 11 x64.
 
 ```powershell
 cargo test --lib
 cargo test --test integration_smoke
 cargo build --release
-.\scripts\package_release.ps1 -SkipBuild
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\package_release.ps1 -SkipBuild
 ```
 
----
+## License
 
-## Credits & License
-
-Licensed under the [MIT License](LICENSE).
-
-HP WMI BIOS command tables, board quirk knowledge (`8BD4` single-zone layout, V1 fan handback safety, `cfgmgr32` D3 probe, unfiltered `hpqBEvnt`), and USB HID protocol research were cross-referenced with gratitude from:
-- [OmenCore](https://github.com/theantipopau/omencore) (MIT)
-- OmenMon
-- Linux kernel `hp-wmi.c`
+Omenway is free and open source under the [MIT License](LICENSE). Hardware protocol research and board compatibility tables were cross-referenced with [OmenCore](https://github.com/theantipopau/omencore) and open-source HP firmware documentation.

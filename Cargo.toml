@@ -1,6 +1,6 @@
 [package]
 name = "omenway"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Lightweight, zero-driver HP Omen & Victus control utility for Windows 11"
 license = "MIT"
