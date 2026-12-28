@@ -44,8 +44,14 @@ A lightweight control utility for HP OMEN and Victus laptops on Windows 11. No a
 2. **Run as Administrator** so Omenway can communicate with your laptop's built-in hardware controls. You can also enable automatic startup in **Settings**.
 3. **Click the tray icon** for instant profile, fan, and refresh rate switches, or **double-click** to open the full dashboard.
 
-> [!NOTE]
-> Omenway is unofficial, independent open-source software and is not affiliated with HP Inc. Hardware and cooling controls are provided as-is and used at your own risk.
+> [!WARNING]
+> **Unofficial Software — Use at Your Own Risk**
+>
+> Omenway is an **unofficial, independent open-source project** and is **not affiliated with, endorsed by, or supported by HP Inc.**
+>
+> All hardware, fan, thermal, power, graphics, and keyboard lighting controls are provided **"AS-IS"** without warranty of any kind, express or implied. Changing hardware-level settings — including custom fan curves, thermal limits, power profiles, and graphics modes — is done **entirely at your own risk**.
+>
+> The authors and contributors accept **no responsibility or liability** for hardware damage, overheating, system instability, data loss, or warranty issues.
 
 ## What you can control
 
