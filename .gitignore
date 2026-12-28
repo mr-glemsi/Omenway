@@ -1,0 +1,15 @@
+/target/
+/dist/
+.agents/
+.gemini/
+.codex/
+.env
+**/*.rs.bk
+*.pdb
+*.log
+*.tmp
+portable.flag
+config.json
+omenway.json
+.DS_Store
+Thumbs.db

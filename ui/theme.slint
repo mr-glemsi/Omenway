@@ -1,0 +1,448 @@
+// Omenway — Refined Dark Carbon / Obsidian Design System (Dark Default + Light Parity)
+// Zero emojis: pure vector Slint Path icons, cohesive elevation layering, and crisp gauges.
+
+export global Theme {
+    in-out property <bool> is-dark: true;
+    in-out property <string> theme-id: "omen-carbon";
+
+    // Layered Carbon Surfaces (clear visual hierarchy, no flat gray slabs)
+    out property <color> bg-canvas: is-dark ? #0b0c10 : #f1f5f9;
+    out property <color> bg-obsidian: is-dark ? #0e1016 : #f8fafc;
+    out property <color> bg-sidebar: is-dark ? #11131a : #e8edf5;
+    out property <color> bg-chrome: is-dark ? #11131a : #e8edf5;
+    out property <color> bg-surface: is-dark ? #161922 : #ffffff;
+    out property <color> bg-surface-alt: is-dark ? #1e222e : #f1f5f9;
+    out property <color> bg-surface-hover: is-dark ? #262b3a : #e2e8f0;
+    out property <color> bg-input: is-dark ? #0f1117 : #ffffff;
+
+    // Soft Hairline Borders & Dividers
+    out property <color> border-subtle: is-dark ? #242836 : #cbd5e1;
+    out property <color> border-strong: is-dark ? #363d52 : #94a3b8;
+    out property <color> divider: is-dark ? #1f2330 : #d7e0ec;
+
+    // Typography (WCAG >= 4.5:1 across all surfaces in both themes)
+    out property <color> text-primary: is-dark ? #f4f6fb : #0f172a;
+    out property <color> text-secondary: is-dark ? #a8b0c4 : #475569;
+    out property <color> text-muted: is-dark ? #8b93ab : #64748b;
+    out property <color> text-on-accent: #ffffff;
+
+    // Cohesive Brand & Telemetry Accents
+    out property <color> accent: #ff2255;
+    out property <color> accent-orange: #ff7a18;
+    out property <brush> grad-omen: @linear-gradient(90deg, #ff2255 0%, #ff7a18 100%);
+    out property <brush> grad-omen-diag: @linear-gradient(135deg, #ff2255 0%, #ff7a18 100%);
+    out property <brush> grad-nav-active: is-dark
+        ? @linear-gradient(90deg, #ff22552e 0%, #ff225505 100%)
+        : @linear-gradient(90deg, #ff225522 0%, #ff225504 100%);
+    out property <brush> grad-gauge: @linear-gradient(135deg, #ff2255 0%, #ff7a18 100%);
+    out property <brush> grad-gauge-cpu: @linear-gradient(135deg, #38bdf8 0%, #6366f1 100%);
+    out property <brush> grad-gauge-ram: @linear-gradient(135deg, #818cf8 0%, #c084fc 100%);
+    out property <brush> grad-gauge-sleep: @linear-gradient(135deg, #22d3ee 0%, #10b981 100%);
+    out property <brush> grad-thermal-pill: @linear-gradient(90deg, #3b82f6 0%, #06b6d4 100%);
+    out property <brush> grad-fan-bar: @linear-gradient(90deg, #38bdf8 0%, #818cf8 55%, #ff2255 100%);
+    out property <brush> grad-curve-line: @linear-gradient(90deg, #38bdf8 0%, #60a5fa 55%, #34d399 100%);
+    out property <brush> grad-curve-fill: @linear-gradient(180deg, #38bdf844 0%, #38bdf806 100%);
+    out property <color> curve-node: #60a5fa;
+    out property <color> gauge-track: is-dark ? #232837 : #dbe3ee;
+
+    // Thermal & Status Semantics
+    out property <color> temp-cool: is-dark ? #22e58b : #15803d;
+    out property <color> temp-warm: is-dark ? #fbbf24 : #b45309;
+    out property <color> temp-hot: is-dark ? #ff3b5c : #dc2626;
+    out property <color> status-cool: is-dark ? #38bdf8 : #0284c7;
+    out property <color> status-ok: is-dark ? #22e58b : #15803d;
+    out property <color> status-warn: is-dark ? #f59e0b : #b45309;
+    out property <color> status-danger: is-dark ? #ef4444 : #dc2626;
+    out property <color> status-custom: is-dark ? #a855f7 : #7c3aed;
+
+    // Subtle Pill Tints
+    out property <color> tint-ok: is-dark ? #22e58b1f : #15803d1a;
+    out property <color> tint-cool: is-dark ? #38bdf822 : #0284c71a;
+    out property <color> tint-warn: is-dark ? #f59e0b24 : #b453091a;
+    out property <color> tint-danger: is-dark ? #ff225528 : #dc26261a;
+    out property <color> glow-live: is-dark ? #22e58b38 : #15803d28;
+    out property <color> glow-node: is-dark ? #3b82f644 : #2563eb30;
+    out property <color> glow-node-active: is-dark ? #38bdf858 : #0284c738;
+
+    // Modern Geometry & Spacing Rhythm
+    out property <length> space-xs: 4px;
+    out property <length> space-sm: 8px;
+    out property <length> space-md: 12px;
+    out property <length> space-lg: 16px;
+    out property <length> space-xl: 22px;
+    out property <length> radius-xs: 5px;
+    out property <length> radius-sm: 7px;
+    out property <length> radius-md: 10px;
+}
+
+export global I18n {
+    in-out property <string> nav-overview: "Overview";
+    in-out property <string> nav-fan-power: "Fan & Power";
+    in-out property <string> nav-gpu-display: "GPU & Display";
+    in-out property <string> nav-keyboard: "Keyboard RGB";
+    in-out property <string> nav-automation: "Automations";
+    in-out property <string> nav-settings: "Settings";
+    in-out property <string> nav-advanced: "Advanced";
+
+    in-out property <string> profile-silent: "Silent";
+    in-out property <string> profile-balanced: "Balanced";
+    in-out property <string> profile-performance: "Performance";
+    in-out property <string> profile-custom: "Custom";
+
+    in-out property <string> max-fan: "Max Fan";
+    in-out property <string> min-fan: "Min Fan";
+    in-out property <string> turbo-boost: "CPU Turbo Boost";
+    in-out property <string> turbo-off: "Off";
+    in-out property <string> turbo-efficient: "Efficient";
+    in-out property <string> turbo-aggressive: "Aggressive";
+    in-out property <string> refresh-rate: "Refresh Rate";
+    in-out property <string> keyboard-light: "Keyboard Light";
+    in-out property <string> apply: "Apply";
+    in-out property <string> reset: "Reset";
+
+    in-out property <string> dgpu-asleep: "Asleep (D3)";
+    in-out property <string> dgpu-awake: "Awake (D0)";
+    in-out property <string> mux-switch: "MUX Switch";
+    in-out property <string> mux-reboot-note: "Changing GPU mode requires a system restart.";
+    in-out property <string> mux-unsupported: "Not supported by this motherboard BIOS.";
+    in-out property <string> dgpu-wake-apps: "Apps Waking dGPU";
+    in-out property <string> dgpu-no-wake-apps: "No active dGPU processes (idle-safe).";
+
+    in-out property <string> fan-curve-title: "Fan Curve Editor";
+    in-out property <string> fan-curve-hint: "Drag nodes and click Apply to commit safely.";
+    in-out property <string> fan-curve-enable: "Enable Custom Curve for This Profile";
+    in-out property <string> battery-health: "Battery";
+    in-out property <string> power-plan: "Windows Power Plan";
+
+    in-out property <string> ac-dc-auto: "Auto-switch on AC / Battery";
+    in-out property <string> dc-60hz: "Switch panel to 60 Hz on battery";
+    in-out property <string> dc-dim-kbd: "Dim / turn off keyboard on battery";
+    in-out property <string> game-detect: "Auto-detect fullscreen games";
+    in-out property <string> omen-key: "Capture OMEN hardware key";
+    in-out property <string> osd-enable: "Show minimal click-through OSD";
+
+    in-out property <string> theme-label: "Theme";
+    in-out property <string> theme-system: "System";
+    in-out property <string> theme-dark: "Dark";
+    in-out property <string> theme-light: "Light";
+    in-out property <string> language-label: "Language";
+    in-out property <string> tray-temp-label: "Tray Live Temperature";
+    in-out property <string> startup-task: "Start automatically with Windows (Task Scheduler)";
+    in-out property <string> admin-notice: "Administrator permission is required for direct HP BIOS hardware control.";
+    in-out property <string> hp-services-title: "HP Service Conflict Guard";
+    in-out property <string> hp-services-stop: "Stop & Disable HP Services";
+    in-out property <string> hp-services-restore: "Restore Original State";
+    in-out property <string> updates-title: "Updates (GitHub Releases)";
+    in-out property <string> updates-check: "Check for Updates";
+    in-out property <string> updates-banner: "New version available — Download & Install";
+    in-out property <string> diag-title: "Diagnostic Dump (Privacy-Safe)";
+    in-out property <string> diag-save: "Save Report";
+
+    in-out property <string> advanced-lock-title: "Hardware-Level Advanced Settings";
+    in-out property <string> advanced-lock-body: "These controls modify thermal failsafe thresholds, hysteresis, watchdog intervals, and raw BIOS fan scaling. Incorrect values may cause overheating. You assume full responsibility.";
+    in-out property <string> advanced-unlock: "I Understand — Unlock Advanced Settings";
+    in-out property <string> disclaimer-footer: "Unofficial open-source utility for HP OMEN / Victus. Not affiliated with HP Inc. Provided AS-IS without warranty.";
+}
+
+// Iconic OMEN Gradient Diamond Mark (pure vector Path)
+export component OmenDiamondLogo inherits Rectangle {
+    in property <color> cutout-color: Theme.bg-sidebar;
+    width: 22px;
+    height: 22px;
+    background: transparent;
+
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: Theme.grad-omen-diag;
+        MoveTo { x: 12; y: 1; }
+        LineTo { x: 23; y: 12; }
+        LineTo { x: 12; y: 23; }
+        LineTo { x: 1; y: 12; }
+        Close {}
+    }
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: root.cutout-color;
+        MoveTo { x: 12; y: 6.5; }
+        LineTo { x: 17.5; y: 12; }
+        LineTo { x: 12; y: 17.5; }
+        LineTo { x: 6.5; y: 12; }
+        Close {}
+    }
+}
+
+export component Card inherits Rectangle {
+    background: Theme.bg-surface;
+    border-color: Theme.border-subtle;
+    border-width: 1px;
+    border-radius: Theme.radius-md;
+}
+
+// Compact Semantic Status Pill
+export component StatusPill inherits Rectangle {
+    in property <string> label;
+    in property <color> text-color: Theme.text-primary;
+    in property <color> fill-color: Theme.bg-surface-alt;
+    in property <color> stroke-color: transparent;
+
+    height: 22px;
+    border-radius: 11px;
+    background: root.fill-color;
+    border-width: root.stroke-color == transparent ? 0px : 1px;
+    border-color: root.stroke-color;
+
+    HorizontalLayout {
+        padding-left: 9px;
+        padding-right: 9px;
+        alignment: center;
+        Text {
+            text: root.label;
+            color: root.text-color;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// OMEN-styled gradient-outlined badge (interactive optional)
+export component GradientOutlineBadge inherits Rectangle {
+    in property <string> label;
+    in property <bool> clickable: false;
+    callback clicked();
+
+    height: 28px;
+    border-radius: Theme.radius-sm;
+    background: Theme.grad-omen;
+
+    Rectangle {
+        x: 1px;
+        y: 1px;
+        width: parent.width - 2px;
+        height: parent.height - 2px;
+        border-radius: 6px;
+        background: ta.has-hover && root.clickable ? Theme.bg-surface-hover : Theme.bg-surface-alt;
+
+        ta := TouchArea {
+            enabled: root.clickable;
+            mouse-cursor: root.clickable ? pointer : default;
+            clicked => { root.clicked(); }
+        }
+
+        Text {
+            text: root.label;
+            color: Theme.text-primary;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            width: 100%;
+            height: 100%;
+        }
+    }
+}
+
+// Crisp Circular Radial Gauge with customizable gradient accent
+export component RadialGauge inherits Rectangle {
+    in property <int> percent: 0;       // 0..100
+    in property <string> center-text: "0%";
+    in property <string> sub-label: "Load";
+    in property <bool> asleep-mode: false;
+    in property <brush> arc-brush: Theme.grad-gauge;
+
+    private property <float> clamped: clamp(root.percent, 0, 99.5);
+    private property <angle> sweep-angle: root.clamped * 3.6deg;
+
+    width: 128px;
+    height: 128px;
+    background: transparent;
+
+    // Background ring track
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 100;
+        viewbox-height: 100;
+        stroke: Theme.gauge-track;
+        stroke-width: 6.5px;
+        fill: transparent;
+
+        MoveTo { x: 50; y: 8; }
+        ArcTo { radius-x: 42; radius-y: 42; x: 50; y: 92; large-arc: false; sweep: true; }
+        ArcTo { radius-x: 42; radius-y: 42; x: 50; y: 8; large-arc: false; sweep: true; }
+    }
+
+    // Active arc (or soft D3 sleep ring)
+    if root.asleep-mode: Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 100;
+        viewbox-height: 100;
+        stroke: Theme.grad-gauge-sleep;
+        stroke-width: 3px;
+        opacity: 0.45;
+        fill: transparent;
+
+        MoveTo { x: 50; y: 8; }
+        ArcTo { radius-x: 42; radius-y: 42; x: 50; y: 92; large-arc: false; sweep: true; }
+        ArcTo { radius-x: 42; radius-y: 42; x: 50; y: 8; large-arc: false; sweep: true; }
+    }
+
+    if !root.asleep-mode && root.clamped > 0.5: Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 100;
+        viewbox-height: 100;
+        stroke: root.arc-brush;
+        stroke-width: 7px;
+        stroke-line-cap: round;
+        fill: transparent;
+
+        MoveTo { x: 50; y: 8; }
+        ArcTo {
+            radius-x: 42;
+            radius-y: 42;
+            x: 50 + 42 * Math.sin(root.sweep-angle);
+            y: 50 - 42 * Math.cos(root.sweep-angle);
+            large-arc: root.clamped > 50;
+            sweep: true;
+        }
+    }
+
+    // Center bold numeric value + subtitle
+    VerticalLayout {
+        alignment: center;
+        spacing: 2px;
+        Text {
+            text: root.center-text;
+            color: root.asleep-mode ? Theme.status-cool : Theme.text-primary;
+            font-size: 24px;
+            font-weight: 700;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: root.sub-label;
+            color: Theme.text-muted;
+            font-size: 10px;
+            font-weight: 600;
+            horizontal-alignment: center;
+        }
+    }
+}
+
+export component ActionButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    in property <bool> primary: false;
+    in property <bool> danger: false;
+    in property <bool> enabled: true;
+    in property <color> active-color: Theme.accent;
+    callback clicked();
+
+    height: 32px;
+    border-radius: Theme.radius-sm;
+    border-width: 1px;
+    border-color: !enabled ? Theme.border-subtle
+        : (active || primary) ? (danger ? Theme.status-danger : active-color)
+        : ta.has-hover ? Theme.border-strong : Theme.border-subtle;
+    background: !enabled ? Theme.bg-surface-alt
+        : primary ? (danger ? Theme.status-danger : Theme.grad-omen)
+        : active ? active-color
+        : ta.pressed ? Theme.bg-surface-hover
+        : ta.has-hover ? Theme.bg-surface-hover : Theme.bg-surface-alt;
+    opacity: !enabled ? 0.45 : (ta.pressed ? 0.88 : 1.0);
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+
+    Text {
+        text: root.label;
+        color: (active || primary) && enabled ? Theme.text-on-accent : Theme.text-primary;
+        font-size: 12px;
+        font-weight: (active || primary) ? 600 : 500;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+        x: 8px;
+        width: parent.width - 16px;
+        height: parent.height;
+    }
+}
+
+export component ToggleRow inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle: "";
+    in-out property <bool> checked: false;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+
+    height: subtitle == "" ? 38px : 52px;
+    border-radius: Theme.radius-sm;
+    background: ta.has-hover && enabled ? Theme.bg-surface-hover : transparent;
+    opacity: enabled ? 1.0 : 0.48;
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 12px;
+        alignment: space-between;
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text {
+                text: root.title;
+                color: Theme.text-primary;
+                font-size: 13px;
+                font-weight: 500;
+                overflow: elide;
+            }
+            if root.subtitle != "": Text {
+                text: root.subtitle;
+                color: Theme.text-secondary;
+                font-size: 11px;
+                wrap: word-wrap;
+            }
+        }
+
+        Rectangle {
+            width: 40px;
+            height: 22px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 11px;
+            background: root.checked ? Theme.grad-omen : Theme.bg-surface-alt;
+            border-width: 1px;
+            border-color: root.checked ? Theme.accent : Theme.border-strong;
+
+            Rectangle {
+                width: 16px;
+                height: 16px;
+                border-radius: 8px;
+                y: 3px;
+                x: root.checked ? 21px : 3px;
+                background: Theme.text-on-accent;
+            }
+        }
+    }
+}

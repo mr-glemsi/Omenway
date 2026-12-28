@@ -1,0 +1,508 @@
+import { Theme, I18n, ActionButton } from "../theme.slint";
+
+// OMEN Gaming Hub Manual Fan Curve Editor:
+// Left column: System fan live RPM gradient bar + Curve toggle + selected node readout + Apply/Reset
+// Right column: Crisp OMEN dark matrix grid with pixel-aligned glowing blue curve, area fill,
+// draggable glowing nodes, and live emerald operating marker.
+export component FanCurveEditor inherits Rectangle {
+    in-out property <int> t0: 45;
+    in-out property <int> s0: 30;
+    in-out property <int> t1: 60;
+    in-out property <int> s1: 45;
+    in-out property <int> t2: 75;
+    in-out property <int> s2: 65;
+    in-out property <int> t3: 85;
+    in-out property <int> s3: 85;
+    in-out property <int> t4: 92;
+    in-out property <int> s4: 100;
+
+    in property <int> live-temp-c: 48;
+    in property <int> live-fan-pct: 32;
+    in property <int> live-fan-rpm: 1800;
+    in property <int> max-rpm-est: 5500;
+    in property <string> fan1-text: "0% (0 RPM)";
+    in property <string> fan2-text: "0% (0 RPM)";
+    in-out property <bool> editor-enabled: true;
+    in-out property <bool> dirty: false;
+
+    callback toggle-enabled(bool);
+    callback apply-curve(int, int, int, int, int, int, int, int, int, int);
+    callback reset-curve();
+
+    private property <int> selected-node: 2;
+
+    pure function x-norm(t: int) -> float {
+        return clamp((t - 30) / 70.0, 0.0, 1.0);
+    }
+
+    pure function y-norm(p: int) -> float {
+        return 1.0 - clamp(p / 100.0, 0.0, 1.0);
+    }
+
+    pure function pct-to-rpm(p: int) -> int {
+        return Math.round(p * root.max-rpm-est / 100.0);
+    }
+
+    background: transparent;
+
+    HorizontalLayout {
+        spacing: 20px;
+        alignment: stretch;
+
+        // ── LEFT COLUMN: OMEN System Fan Bar & Controls ──
+        VerticalLayout {
+            width: clamp(root.width * 0.34, 240px, 340px);
+            spacing: 12px;
+            alignment: center;
+
+            // System fan header + live RPM
+            HorizontalLayout {
+                alignment: space-between;
+                Text {
+                    text: "System fan  (" + root.live-fan-rpm + " RPM)";
+                    color: Theme.text-primary;
+                    font-size: 14px;
+                    font-weight: 600;
+                }
+                Text {
+                    text: root.live-fan-pct + "%";
+                    color: Theme.curve-node;
+                    font-size: 14px;
+                    font-weight: 700;
+                }
+            }
+
+            // OMEN Red-to-Blue Live Speed Indicator Bar
+            VerticalLayout {
+                spacing: 6px;
+                Rectangle {
+                    height: 16px;
+                    background: transparent;
+
+                    Rectangle {
+                        y: 5px;
+                        width: parent.width;
+                        height: 6px;
+                        border-radius: 3px;
+                        background: Theme.grad-fan-bar;
+                    }
+
+                    // Crisp thumb positioned at live fan %
+                    Rectangle {
+                        width: 14px;
+                        height: 14px;
+                        y: 1px;
+                        x: clamp(root.live-fan-pct / 100.0, 0.0, 1.0) * (parent.width - 14px);
+                        border-radius: 7px;
+                        background: Theme.text-on-accent;
+                        border-width: 2px;
+                        border-color: Theme.curve-node;
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: space-between;
+                    Text { text: "LOW"; color: Theme.text-muted; font-size: 10px; font-weight: 600; letter-spacing: 0.6px; }
+                    Text { horizontal-stretch: 1; text: root.fan1-text + "  •  " + root.fan2-text; color: Theme.text-secondary; font-size: 10px; horizontal-alignment: center; overflow: elide; }
+                    Text { text: "HIGH"; color: Theme.text-muted; font-size: 10px; font-weight: 600; letter-spacing: 0.6px; }
+                }
+            }
+
+            // Dynamic Fan Curve Checkbox
+            Rectangle {
+                height: 36px;
+                border-radius: Theme.radius-sm;
+                background: cb-ta.has-hover ? Theme.bg-surface-hover : Theme.bg-obsidian;
+                border-color: root.editor-enabled ? Theme.curve-node : Theme.border-subtle;
+                border-width: 1px;
+
+                cb-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.editor-enabled = !root.editor-enabled;
+                        root.toggle-enabled(root.editor-enabled);
+                    }
+                }
+
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    spacing: 10px;
+                    alignment: start;
+
+                    Rectangle {
+                        width: 16px;
+                        height: 16px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 4px;
+                        border-width: 1.5px;
+                        border-color: root.editor-enabled ? Theme.curve-node : Theme.border-strong;
+                        background: root.editor-enabled ? Theme.curve-node : transparent;
+                        if root.editor-enabled: Path {
+                            width: 100%; height: 100%;
+                            viewbox-width: 16; viewbox-height: 16;
+                            stroke: #09090b; stroke-width: 2.2px; fill: transparent;
+                            MoveTo { x: 3.5; y: 8.2; } LineTo { x: 6.8; y: 11.5; } LineTo { x: 12.8; y: 4.8; }
+                        }
+                    }
+
+                    Text {
+                        horizontal-stretch: 1;
+                        text: I18n.fan-curve-enable;
+                        color: Theme.text-primary;
+                        font-size: 12px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+            }
+
+            // Selected node precision readout + hints
+            Rectangle {
+                background: Theme.bg-obsidian;
+                border-color: Theme.border-subtle;
+                border-width: 1px;
+                border-radius: Theme.radius-sm;
+
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 4px;
+                    HorizontalLayout {
+                        alignment: space-between;
+                        Text {
+                            text: root.editor-enabled ? "CUSTOM CURVE ACTIVE" : "AUTO BIOS MODE (PREVIEW)";
+                            color: root.editor-enabled ? Theme.curve-node : Theme.text-muted;
+                            font-size: 10px;
+                            font-weight: 700;
+                            letter-spacing: 0.6px;
+                        }
+                        if root.dirty: Text {
+                            text: "UNSAVED";
+                            color: Theme.accent-orange;
+                            font-size: 10px;
+                            font-weight: 700;
+                        }
+                    }
+                    Text {
+                        text: root.t0 + "°:" + root.s0 + "%  |  " + root.t1 + "°:" + root.s1 + "%  |  "
+                            + root.t2 + "°:" + root.s2 + "%  |  " + root.t3 + "°:" + root.s3 + "%  |  "
+                            + root.t4 + "°:" + root.s4 + "%";
+                        color: Theme.text-secondary;
+                        font-size: 11px;
+                    }
+                    Text {
+                        text: I18n.fan-curve-hint;
+                        color: Theme.text-muted;
+                        font-size: 10px;
+                    }
+                }
+            }
+
+            // Safe Apply & Reset Buttons
+            HorizontalLayout {
+                spacing: 10px;
+                ActionButton {
+                    horizontal-stretch: 1;
+                    height: 34px;
+                    label: I18n.reset;
+                    enabled: root.editor-enabled;
+                    clicked => {
+                        root.dirty = false;
+                        root.reset-curve();
+                    }
+                }
+                ActionButton {
+                    horizontal-stretch: 2;
+                    height: 34px;
+                    label: I18n.apply;
+                    primary: true;
+                    enabled: root.editor-enabled;
+                    clicked => {
+                        root.dirty = false;
+                        root.apply-curve(t0, s0, t1, s1, t2, s2, t3, s3, t4, s4);
+                    }
+                }
+            }
+        }
+
+        // ── RIGHT COLUMN: Vibrant OMEN Fan Curve Matrix Graph ─────────────────
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 6px;
+
+            // Top live sensor header (matching "CPU: 51°C" above OGH graph!)
+            HorizontalLayout {
+                alignment: space-between;
+                padding-left: 38px;
+                padding-right: 12px;
+                Text {
+                    text: "Trigger Max(CPU, GPU): " + root.live-temp-c + "°C";
+                    color: Theme.text-primary;
+                    font-size: 12px;
+                    font-weight: 700;
+                }
+                Text {
+                    text: "Live: " + root.live-fan-pct + "% (" + root.live-fan-rpm + " RPM)";
+                    color: Theme.temp-cool;
+                    font-size: 12px;
+                    font-weight: 700;
+                }
+            }
+
+            // Graph frame + axes
+            Rectangle {
+                vertical-stretch: 1;
+                min-height: 150px;
+                background: transparent;
+
+                // Y-axis labels
+                Text { x: 0px; y: 2px; width: 32px; horizontal-alignment: right; text: "Max"; color: Theme.text-secondary; font-size: 10px; font-weight: 600; }
+                Text { x: 0px; y: (parent.height - 28px) * 0.5 - 6px; width: 32px; horizontal-alignment: right; text: "RPM"; color: Theme.text-muted; font-size: 10px; }
+                Text { x: 0px; y: parent.height - 34px; width: 32px; horizontal-alignment: right; text: "Min"; color: Theme.text-secondary; font-size: 10px; font-weight: 600; }
+
+                // Theme-aware grid canvas
+                plot := Rectangle {
+                    x: 40px;
+                    y: 4px;
+                    width: parent.width - 52px;
+                    height: parent.height - 28px;
+                    background: Theme.bg-obsidian;
+                    border-color: root.editor-enabled ? Theme.border-strong : Theme.border-subtle;
+                    border-width: 1px;
+                    border-radius: Theme.radius-sm;
+                    clip: true;
+
+                    // Crisp grid matrix using Theme.divider (works in Dark & Light themes)
+                    for row in [1, 2, 3, 4, 5, 6, 7]: Rectangle {
+                        y: plot.height * (row / 8.0);
+                        width: plot.width;
+                        height: 1px;
+                        background: Theme.divider;
+                    }
+                    for col in [1, 2, 3, 4, 5, 6, 7, 8, 9]: Rectangle {
+                        x: plot.width * (col / 10.0);
+                        width: 1px;
+                        height: plot.height;
+                        background: Theme.divider;
+                    }
+
+                    // Live vertical temperature crosshair line
+                    Rectangle {
+                        x: root.x-norm(root.live-temp-c) * plot.width;
+                        y: 0px;
+                        width: 1px;
+                        height: plot.height;
+                        background: Theme.temp-cool;
+                        opacity: 0.45;
+                    }
+
+                    // Translucent glowing blue area fill under curve (PIXEL-EXACT viewbox!)
+                    Path {
+                        width: plot.width;
+                        height: plot.height;
+                        viewbox-width: max(plot.width / 1px, 1.0);
+                        viewbox-height: max(plot.height / 1px, 1.0);
+                        fill: Theme.grad-curve-fill;
+                        stroke: transparent;
+
+                        MoveTo { x: 0; y: max(plot.height / 1px, 1.0); }
+                        LineTo { x: 0; y: root.y-norm(root.s0) * (plot.height / 1px); }
+                        LineTo { x: root.x-norm(root.t0) * (plot.width / 1px); y: root.y-norm(root.s0) * (plot.height / 1px); }
+                        LineTo { x: root.x-norm(root.t1) * (plot.width / 1px); y: root.y-norm(root.s1) * (plot.height / 1px); }
+                        LineTo { x: root.x-norm(root.t2) * (plot.width / 1px); y: root.y-norm(root.s2) * (plot.height / 1px); }
+                        LineTo { x: root.x-norm(root.t3) * (plot.width / 1px); y: root.y-norm(root.s3) * (plot.height / 1px); }
+                        LineTo { x: root.x-norm(root.t4) * (plot.width / 1px); y: root.y-norm(root.s4) * (plot.height / 1px); }
+                        LineTo { x: max(plot.width / 1px, 1.0); y: root.y-norm(root.s4) * (plot.height / 1px); }
+                        LineTo { x: max(plot.width / 1px, 1.0); y: max(plot.height / 1px, 1.0); }
+                        Close {}
+                    }
+
+                    // Glowing Electric-Blue Curve Stroke (PIXEL-EXACT viewbox — aligns 100% with every dot!)
+                    Path {
+                        width: plot.width;
+                        height: plot.height;
+                        viewbox-width: max(plot.width / 1px, 1.0);
+                        viewbox-height: max(plot.height / 1px, 1.0);
+                        stroke: Theme.grad-curve-line;
+                        stroke-width: 3px;
+                        stroke-line-cap: round;
+                        stroke-line-join: round;
+                        fill: transparent;
+
+                        MoveTo { x: 0; y: root.y-norm(root.s0) * (plot.height / 1px); }
+                        LineTo { x: root.x-norm(root.t0) * (plot.width / 1px); y: root.y-norm(root.s0) * (plot.height / 1px); }
+                        LineTo { x: root.x-norm(root.t1) * (plot.width / 1px); y: root.y-norm(root.s1) * (plot.height / 1px); }
+                        LineTo { x: root.x-norm(root.t2) * (plot.width / 1px); y: root.y-norm(root.s2) * (plot.height / 1px); }
+                        LineTo { x: root.x-norm(root.t3) * (plot.width / 1px); y: root.y-norm(root.s3) * (plot.height / 1px); }
+                        LineTo { x: root.x-norm(root.t4) * (plot.width / 1px); y: root.y-norm(root.s4) * (plot.height / 1px); }
+                        LineTo { x: max(plot.width / 1px, 1.0); y: root.y-norm(root.s4) * (plot.height / 1px); }
+                    }
+
+                    // Live emerald operating dot (with outer halo)
+                    Rectangle {
+                        width: 20px; height: 20px; border-radius: 10px;
+                        x: root.x-norm(root.live-temp-c) * plot.width - 10px;
+                        y: root.y-norm(root.live-fan-pct) * plot.height - 10px;
+                        background: Theme.glow-live;
+                        Rectangle {
+                            x: 4px; y: 4px; width: 12px; height: 12px; border-radius: 6px;
+                            background: Theme.temp-cool;
+                            border-width: 2px; border-color: Theme.text-on-accent;
+                        }
+                    }
+
+                    // Draggable Node 0 (24x24 hit target, 16x16 visual dot)
+                    Rectangle {
+                        width: 24px; height: 24px;
+                        x: root.x-norm(root.t0) * plot.width - 12px;
+                        y: root.y-norm(root.s0) * plot.height - 12px;
+                        background: transparent;
+                        Rectangle {
+                            x: 4px; y: 4px; width: 16px; height: 16px; border-radius: 8px;
+                            background: root.selected-node == 0 ? Theme.glow-node-active : Theme.glow-node;
+                            Rectangle {
+                                x: 3px; y: 3px; width: 10px; height: 10px; border-radius: 5px;
+                                background: root.selected-node == 0 ? Theme.text-on-accent : Theme.curve-node;
+                                border-width: 2px; border-color: Theme.text-on-accent;
+                            }
+                        }
+                        TouchArea {
+                            enabled: root.editor-enabled;
+                            mouse-cursor: root.editor-enabled ? grab : default;
+                            moved => {
+                                if (self.pressed) {
+                                    root.selected-node = 0;
+                                    root.s0 = clamp(Math.round((1.0 - (self.mouse-y + parent.y + 12px) / plot.height) * 100.0), 15, 100);
+                                    root.dirty = true;
+                                }
+                            }
+                            clicked => { root.selected-node = 0; }
+                        }
+                    }
+
+                    // Draggable Node 1 (24x24 hit target)
+                    Rectangle {
+                        width: 24px; height: 24px;
+                        x: root.x-norm(root.t1) * plot.width - 12px;
+                        y: root.y-norm(root.s1) * plot.height - 12px;
+                        background: transparent;
+                        Rectangle {
+                            x: 4px; y: 4px; width: 16px; height: 16px; border-radius: 8px;
+                            background: root.selected-node == 1 ? Theme.glow-node-active : Theme.glow-node;
+                            Rectangle {
+                                x: 3px; y: 3px; width: 10px; height: 10px; border-radius: 5px;
+                                background: root.selected-node == 1 ? Theme.text-on-accent : Theme.curve-node;
+                                border-width: 2px; border-color: Theme.text-on-accent;
+                            }
+                        }
+                        TouchArea {
+                            enabled: root.editor-enabled;
+                            mouse-cursor: root.editor-enabled ? grab : default;
+                            moved => {
+                                if (self.pressed) {
+                                    root.selected-node = 1;
+                                    root.s1 = clamp(Math.round((1.0 - (self.mouse-y + parent.y + 12px) / plot.height) * 100.0), 15, 100);
+                                    root.dirty = true;
+                                }
+                            }
+                            clicked => { root.selected-node = 1; }
+                        }
+                    }
+
+                    // Draggable Node 2 (24x24 hit target)
+                    Rectangle {
+                        width: 24px; height: 24px;
+                        x: root.x-norm(root.t2) * plot.width - 12px;
+                        y: root.y-norm(root.s2) * plot.height - 12px;
+                        background: transparent;
+                        Rectangle {
+                            x: 4px; y: 4px; width: 16px; height: 16px; border-radius: 8px;
+                            background: root.selected-node == 2 ? Theme.glow-node-active : Theme.glow-node;
+                            Rectangle {
+                                x: 3px; y: 3px; width: 10px; height: 10px; border-radius: 5px;
+                                background: root.selected-node == 2 ? Theme.text-on-accent : Theme.curve-node;
+                                border-width: 2px; border-color: Theme.text-on-accent;
+                            }
+                        }
+                        TouchArea {
+                            enabled: root.editor-enabled;
+                            mouse-cursor: root.editor-enabled ? grab : default;
+                            moved => {
+                                if (self.pressed) {
+                                    root.selected-node = 2;
+                                    root.s2 = clamp(Math.round((1.0 - (self.mouse-y + parent.y + 12px) / plot.height) * 100.0), 15, 100);
+                                    root.dirty = true;
+                                }
+                            }
+                            clicked => { root.selected-node = 2; }
+                        }
+                    }
+
+                    // Draggable Node 3 (24x24 hit target)
+                    Rectangle {
+                        width: 24px; height: 24px;
+                        x: root.x-norm(root.t3) * plot.width - 12px;
+                        y: root.y-norm(root.s3) * plot.height - 12px;
+                        background: transparent;
+                        Rectangle {
+                            x: 4px; y: 4px; width: 16px; height: 16px; border-radius: 8px;
+                            background: root.selected-node == 3 ? Theme.glow-node-active : Theme.glow-node;
+                            Rectangle {
+                                x: 3px; y: 3px; width: 10px; height: 10px; border-radius: 5px;
+                                background: root.selected-node == 3 ? Theme.text-on-accent : Theme.curve-node;
+                                border-width: 2px; border-color: Theme.text-on-accent;
+                            }
+                        }
+                        TouchArea {
+                            enabled: root.editor-enabled;
+                            mouse-cursor: root.editor-enabled ? grab : default;
+                            moved => {
+                                if (self.pressed) {
+                                    root.selected-node = 3;
+                                    root.s3 = clamp(Math.round((1.0 - (self.mouse-y + parent.y + 12px) / plot.height) * 100.0), 15, 100);
+                                    root.dirty = true;
+                                }
+                            }
+                            clicked => { root.selected-node = 3; }
+                        }
+                    }
+
+                    // Draggable Node 4 (24x24 hit target)
+                    Rectangle {
+                        width: 24px; height: 24px;
+                        x: root.x-norm(root.t4) * plot.width - 12px;
+                        y: root.y-norm(root.s4) * plot.height - 12px;
+                        background: transparent;
+                        Rectangle {
+                            x: 4px; y: 4px; width: 16px; height: 16px; border-radius: 8px;
+                            background: root.selected-node == 4 ? Theme.glow-node-active : Theme.glow-node;
+                            Rectangle {
+                                x: 3px; y: 3px; width: 10px; height: 10px; border-radius: 5px;
+                                background: root.selected-node == 4 ? Theme.text-on-accent : Theme.curve-node;
+                                border-width: 2px; border-color: Theme.text-on-accent;
+                            }
+                        }
+                        TouchArea {
+                            enabled: root.editor-enabled;
+                            mouse-cursor: root.editor-enabled ? grab : default;
+                            moved => {
+                                if (self.pressed) {
+                                    root.selected-node = 4;
+                                    root.s4 = clamp(Math.round((1.0 - (self.mouse-y + parent.y + 12px) / plot.height) * 100.0), 15, 100);
+                                    root.dirty = true;
+                                }
+                            }
+                            clicked => { root.selected-node = 4; }
+                        }
+                    }
+                }
+
+                // X-axis bottom labels (matching "30°C   Temperature   100°C")
+                Text { x: 40px; y: parent.height - 18px; text: "30°C"; color: Theme.text-secondary; font-size: 10px; }
+                Text { x: 40px + (parent.width - 52px) * 0.5 - 32px; y: parent.height - 18px; text: "Temperature"; color: Theme.text-muted; font-size: 10px; }
+                Text { x: parent.width - 44px; y: parent.height - 18px; text: "100°C"; color: Theme.text-secondary; font-size: 10px; }
+            }
+        }
+    }
+}

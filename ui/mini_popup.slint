@@ -1,0 +1,287 @@
+import { Theme, I18n, OmenDiamondLogo, Card, ActionButton } from "theme.slint";
+
+component MiniModeTile inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
+
+    height: 36px;
+    border-radius: Theme.radius-sm;
+    background: active ? Theme.grad-omen : Theme.border-subtle;
+
+    Rectangle {
+        x: 1px; y: 1px;
+        width: parent.width - 2px;
+        height: parent.height - 2px;
+        border-radius: 6px;
+        background: root.active ? Theme.bg-surface-alt
+            : ta.has-hover ? Theme.bg-surface-hover : Theme.bg-surface;
+
+        ta := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.clicked(); }
+        }
+
+        Text {
+            text: root.label;
+            color: root.active ? Theme.text-primary : Theme.text-secondary;
+            font-size: 12px;
+            font-weight: root.active ? 700 : 500;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+            x: 6px;
+            width: parent.width - 12px;
+            height: parent.height;
+        }
+    }
+}
+
+// Single-click compact OMEN-styled tray popup (dropped from memory immediately when closed).
+export component MiniPopup inherits Window {
+    title: "Omenway Quick Control";
+    width: 356px;
+    height: 468px;
+    no-frame: true;
+    always-on-top: true;
+    background: Theme.bg-canvas;
+
+    // 0=Silent, 1=Balanced, 2=Performance, 3=Custom
+    in-out property <int> active-profile: 1;
+    in property <string> cpu-temp-text: "-- °C";
+    in property <string> gpu-temp-text: "D3";
+    in property <int> cpu-temp-num: 0;
+    in property <int> gpu-temp-num: 0;
+    in property <bool> gpu-asleep: true;
+    in property <string> fan-rpm-text: "0% (0 RPM)";
+    in property <string> battery-watt-text: "AC";
+
+    in-out property <bool> max-fan-active: false;
+    in-out property <bool> min-fan-active: false;
+    // 0=Off, 1=Efficient, 2=Aggressive
+    in-out property <int> turbo-mode: 1;
+    in property <string> hz-label: "144 Hz";
+    in-out property <bool> kbd-light-on: true;
+    in property <bool> kbd-supported: true;
+    in property <bool> update-available: false;
+
+    callback select-profile(int);
+    callback toggle-max-fan(bool);
+    callback toggle-min-fan(bool);
+    callback cycle-turbo();
+    callback toggle-refresh-rate();
+    callback toggle-kbd-light(bool);
+    callback open-main-window();
+    callback trigger-update();
+    callback close-popup();
+
+    pure function temp-color(t: int) -> color {
+        if (t >= 85) { return Theme.temp-hot; }
+        if (t >= 72) { return Theme.temp-warm; }
+        return Theme.temp-cool;
+    }
+
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        background: Theme.bg-canvas;
+        border-color: Theme.border-strong;
+        border-width: 1px;
+        border-radius: Theme.radius-md;
+        clip: true;
+
+        // Top signature OMEN magenta-to-orange accent bar
+        Rectangle {
+            x: 0px; y: 0px;
+            width: parent.width;
+            height: 3px;
+            background: Theme.grad-omen;
+        }
+
+        VerticalLayout {
+            padding-top: 15px;
+            padding-bottom: 14px;
+            padding-left: 16px;
+            padding-right: 16px;
+            spacing: 12px;
+
+            // Header bar
+            HorizontalLayout {
+                height: 28px;
+                alignment: space-between;
+                HorizontalLayout {
+                    spacing: 9px;
+                    OmenDiamondLogo { width: 20px; height: 20px; y: (parent.height - self.height) / 2; cutout-color: Theme.bg-canvas; }
+                    Text {
+                        text: "OMENWAY";
+                        color: Theme.text-primary;
+                        font-size: 14px;
+                        font-weight: 800;
+                        letter-spacing: 1.3px;
+                        vertical-alignment: center;
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    ActionButton {
+                        width: 68px;
+                        height: 28px;
+                        label: "Open";
+                        clicked => { root.open-main-window(); }
+                    }
+                    // Vector close icon button
+                    Rectangle {
+                        width: 28px;
+                        height: 28px;
+                        border-radius: Theme.radius-sm;
+                        background: close-ta.has-hover ? Theme.bg-surface-hover : Theme.bg-surface-alt;
+                        border-width: 1px;
+                        border-color: close-ta.has-hover ? Theme.border-strong : Theme.border-subtle;
+                        close-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.close-popup(); }
+                        }
+                        Path {
+                            x: 8px; y: 8px; width: 12px; height: 12px;
+                            viewbox-width: 12; viewbox-height: 12;
+                            stroke: close-ta.has-hover ? Theme.text-primary : Theme.text-secondary;
+                            stroke-width: 1.6px;
+                            MoveTo { x: 2; y: 2; } LineTo { x: 10; y: 10; }
+                            MoveTo { x: 10; y: 2; } LineTo { x: 2; y: 10; }
+                        }
+                    }
+                }
+            }
+
+            if root.update-available: ActionButton {
+                height: 30px;
+                primary: true;
+                label: I18n.updates-banner;
+                clicked => { root.trigger-update(); }
+            }
+
+            // 2x2 Power Mode tiles
+            VerticalLayout {
+                spacing: 6px;
+                Text { text: "POWER MODE"; color: Theme.text-muted; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    MiniModeTile { horizontal-stretch: 1; label: I18n.profile-silent; active: root.active-profile == 0; clicked => { root.active-profile = 0; root.select-profile(0); } }
+                    MiniModeTile { horizontal-stretch: 1; label: I18n.profile-balanced; active: root.active-profile == 1; clicked => { root.active-profile = 1; root.select-profile(1); } }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    MiniModeTile { horizontal-stretch: 1; label: I18n.profile-performance; active: root.active-profile == 2; clicked => { root.active-profile = 2; root.select-profile(2); } }
+                    MiniModeTile { horizontal-stretch: 1; label: I18n.profile-custom; active: root.active-profile == 3; clicked => { root.active-profile = 3; root.select-profile(3); } }
+                }
+            }
+
+            // Live Thermal & Fan Telemetry Card
+            Card {
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 10px;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 2px;
+                            Text { text: root.cpu-temp-text; color: root.temp-color(root.cpu-temp-num); font-size: 20px; font-weight: 700; }
+                            Text { text: "CPU Temp"; color: Theme.text-muted; font-size: 10px; }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 2px;
+                            Text {
+                                text: root.gpu-temp-text;
+                                color: root.gpu-asleep ? Theme.status-cool : root.temp-color(root.gpu-temp-num);
+                                font-size: 20px;
+                                font-weight: 700;
+                            }
+                            Text { text: "GPU Temp"; color: Theme.text-muted; font-size: 10px; }
+                        }
+                    }
+                    Rectangle { height: 1px; background: Theme.divider; }
+                    HorizontalLayout {
+                        alignment: space-between;
+                        Text { text: root.fan-rpm-text; color: Theme.text-primary; font-size: 12px; font-weight: 600; }
+                        Text { text: root.battery-watt-text; color: Theme.status-cool; font-size: 12px; font-weight: 600; }
+                    }
+                }
+            }
+
+            // Thermal Control quick switches (MAX / MIN)
+            VerticalLayout {
+                spacing: 6px;
+                Text { text: "THERMAL CONTROL"; color: Theme.text-muted; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    ActionButton {
+                        horizontal-stretch: 1;
+                        height: 34px;
+                        label: I18n.max-fan;
+                        active: root.max-fan-active;
+                        active-color: Theme.status-danger;
+                        clicked => {
+                            root.max-fan-active = !root.max-fan-active;
+                            if (root.max-fan-active) { root.min-fan-active = false; }
+                            root.toggle-max-fan(root.max-fan-active);
+                        }
+                    }
+                    ActionButton {
+                        horizontal-stretch: 1;
+                        height: 34px;
+                        label: I18n.min-fan;
+                        active: root.min-fan-active;
+                        active-color: Theme.status-cool;
+                        clicked => {
+                            root.min-fan-active = !root.min-fan-active;
+                            if (root.min-fan-active) { root.max-fan-active = false; }
+                            root.toggle-min-fan(root.min-fan-active);
+                        }
+                    }
+                }
+            }
+
+            // Quick hardware switches (Turbo Boost, Refresh Rate, Keyboard Light)
+            Card {
+                VerticalLayout {
+                    padding: Theme.space-md;
+                    spacing: Theme.space-sm;
+                    ActionButton {
+                        height: 32px;
+                        label: I18n.turbo-boost + ": " + (
+                            root.turbo-mode == 0 ? I18n.turbo-off
+                            : root.turbo-mode == 1 ? I18n.turbo-efficient
+                            : I18n.turbo-aggressive
+                        );
+                        active: root.turbo-mode > 0;
+                        active-color: root.turbo-mode == 2 ? Theme.accent : Theme.status-ok;
+                        clicked => { root.cycle-turbo(); }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        ActionButton {
+                            horizontal-stretch: 1;
+                            height: 32px;
+                            label: root.hz-label;
+                            clicked => { root.toggle-refresh-rate(); }
+                        }
+                        ActionButton {
+                            horizontal-stretch: 1;
+                            height: 32px;
+                            label: I18n.keyboard-light;
+                            enabled: root.kbd-supported;
+                            active: root.kbd-light-on;
+                            active-color: Theme.accent;
+                            clicked => {
+                                root.kbd-light-on = !root.kbd-light-on;
+                                root.toggle-kbd-light(root.kbd-light-on);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

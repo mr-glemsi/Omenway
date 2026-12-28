@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Omenway</title>
+<style>/*__FLUENT_CSS__*/</style>
+</head>
+<body data-profile="1">
+<div class="app">
+  <!-- Left Windows 11 Fluent Navigation Pane -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+          <path d="M12 2L22 12L12 22L2 12L12 2Z" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/>
+          <path d="M12 8L16 12L12 16L8 12L12 8Z" fill="#fff"/>
+        </svg>
+      </div>
+      <div style="min-width:0">
+        <div class="brand-title">Omenway</div>
+        <div class="brand-sub" id="device-short">VICTUS Laptop</div>
+      </div>
+    </div>
+
+    <div class="nav-label">Control</div>
+    <nav class="nav-group">
+      <button class="nav-item active" data-tab="0">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>
+        <span data-i18n="nav_overview">Overview</span>
+      </button>
+      <button class="nav-item" data-tab="1">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M5 20v-7M10 20V9M15 20V4M20 20v-9"/></svg>
+        <span data-i18n="nav_fan_power">Fan &amp; Power</span>
+      </button>
+      <button class="nav-item" data-tab="2">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="12" rx="2"/><path d="M8 20h8M12 16.5V20"/></svg>
+        <span data-i18n="nav_gpu_display">GPU &amp; Display</span>
+      </button>
+      <button class="nav-item" data-tab="3" id="nav-kbd">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2.5"/><path d="M6 10h2M11 10h2M16 10h2M7 14h10"/></svg>
+        <span data-i18n="nav_keyboard">Keyboard RGB</span>
+      </button>
+      <button class="nav-item" data-tab="4">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h8l-1 8 9-12h-8l1-8z"/></svg>
+        <span data-i18n="nav_automation">Automations</span>
+      </button>
+    </nav>
+
+    <div class="spacer"></div>
+    <div class="sep"></div>
+    <div class="nav-label">System</div>
+
+    <nav class="nav-group">
+      <button class="nav-item" data-tab="5">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="3.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8"/></svg>
+        <span data-i18n="nav_settings">Settings</span>
+      </button>
+      <button class="nav-item" data-tab="6">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.4 8.2-8 9.5C7.4 20.2 4 17 4 12V6l8-3z"/></svg>
+        <span data-i18n="nav_advanced">Advanced</span>
+        <span class="nav-dot" id="adv-lock-dot"></span>
+      </button>
+    </nav>
+
+    <div class="wmi-chip">
+      <div class="wmi-left"><span class="dot-live" id="wmi-dot"></span><span id="wmi-label">WMI Ready</span></div>
+      <span id="app-ver">v0.1.0</span>
+    </div>
+  </aside>
+
+  <!-- Right Fluid Main Shell -->
+  <div class="shell">
+    <header class="topbar">
+      <div style="min-width:0">
+        <div class="topbar-title" id="page-title">Overview</div>
+        <div class="topbar-sub" id="hw-summary">HP Gaming Laptop</div>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn sm primary" id="hdr-update" style="display:none">Update</button>
+        <button class="btn sm accent-outline" id="hdr-profile"><span class="hdr-dot"></span><span id="hdr-profile-lbl">Balanced</span></button>
+        <button class="btn sm tabular" id="hdr-hz">144 Hz</button>
+        <button class="btn sm" id="hdr-max-fan" data-i18n="max_fan">Max Fan</button>
+      </div>
+    </header>
+
+    <div class="update-strip" id="update-strip" style="display:none">
+      <span id="update-strip-text">New version available</span>
+      <button class="btn xs primary" id="btn-install-update" data-i18n="apply">Apply</button>
+    </div>
+
+    <main class="page-wrap">
+      <!-- TAB 0: OVERVIEW -->
+      <section class="page active" id="page-0">
+        <div class="grid-4">
+          <!-- GPU -->
+          <div class="card">
+            <div class="card-head">
+              <span class="card-kicker">GPU</span>
+              <span class="pill cool" id="ov-gpu-pill">D3 Sleep</span>
+            </div>
+            <div class="gauge-wrap">
+              <svg class="gauge-svg" viewBox="0 0 100 100">
+                <defs>
+                  <linearGradient id="g-gpu" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f43f5e"/><stop offset="100%" stop-color="#f97316"/></linearGradient>
+                  <linearGradient id="g-sleep" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#10b981"/></linearGradient>
+                </defs>
+                <circle class="gauge-track" cx="50" cy="50" r="41"/>
+                <circle class="gauge-arc" id="arc-gpu" cx="50" cy="50" r="41" stroke="url(#g-gpu)" stroke-dasharray="257.6" stroke-dashoffset="257.6"/>
+              </svg>
+              <div class="gauge-center">
+                <div class="gauge-val tabular" id="ov-gpu-val">D3</div>
+                <div class="gauge-lbl" id="ov-gpu-sub">Idle-Safe</div>
+              </div>
+            </div>
+            <div class="metric-foot">
+              <div class="metric-big tabular t-sleep" id="ov-gpu-temp">Asleep (D3)</div>
+              <div class="metric-lbl">Temperature</div>
+            </div>
+          </div>
+
+          <!-- CPU -->
+          <div class="card">
+            <div class="card-head">
+              <span class="card-kicker">CPU</span>
+              <span class="pill ok" id="ov-turbo-pill">Efficient</span>
+            </div>
+            <div class="gauge-wrap">
+              <svg class="gauge-svg" viewBox="0 0 100 100">
+                <defs>
+                  <linearGradient id="g-cpu" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#6366f1"/></linearGradient>
+                </defs>
+                <circle class="gauge-track" cx="50" cy="50" r="41"/>
+                <circle class="gauge-arc" id="arc-cpu" cx="50" cy="50" r="41" stroke="url(#g-cpu)" stroke-dasharray="257.6" stroke-dashoffset="257.6"/>
+              </svg>
+              <div class="gauge-center">
+                <div class="gauge-val tabular" id="ov-cpu-val">0%</div>
+                <div class="gauge-lbl">CPU Load</div>
+              </div>
+            </div>
+            <div class="metric-foot">
+              <div class="metric-big tabular t-cool" id="ov-cpu-temp">--°C</div>
+              <div class="metric-lbl">Temperature</div>
+            </div>
+          </div>
+
+          <!-- RAM -->
+          <div class="card">
+            <div class="card-head">
+              <span class="card-kicker">Memory</span>
+              <span class="pill" style="color:var(--violet)">RAM</span>
+            </div>
+            <div class="gauge-wrap">
+              <svg class="gauge-svg" viewBox="0 0 100 100">
+                <defs>
+                  <linearGradient id="g-ram" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#818cf8"/><stop offset="100%" stop-color="#c084fc"/></linearGradient>
+                </defs>
+                <circle class="gauge-track" cx="50" cy="50" r="41"/>
+                <circle class="gauge-arc" id="arc-ram" cx="50" cy="50" r="41" stroke="url(#g-ram)" stroke-dasharray="257.6" stroke-dashoffset="257.6"/>
+              </svg>
+              <div class="gauge-center">
+                <div class="gauge-val tabular" id="ov-ram-val">0%</div>
+                <div class="gauge-lbl">RAM Load</div>
+              </div>
+            </div>
+            <div class="metric-foot">
+              <div class="metric-big tabular" id="ov-ram-detail" style="font-size:17px">0.0 / 0.0 GB</div>
+              <div class="metric-lbl">Memory Used</div>
+            </div>
+          </div>
+
+          <!-- Power & Fans -->
+          <div class="card" style="justify-content:space-between">
+            <div class="card-head">
+              <span class="card-kicker">Power &amp; Fans</span>
+              <span class="pill ok" id="ov-pwr-pill">AC</span>
+            </div>
+            <div class="bar-row">
+              <div class="bar-meta"><span style="color:var(--text-2)" data-i18n="battery_health">Battery</span><strong class="tabular" id="ov-bat-val">100%</strong></div>
+              <div class="bar-track"><div class="bar-fill" id="bar-bat" style="width:100%;background:linear-gradient(90deg,#10b981,#38bdf8)"></div></div>
+              <div style="font-size:11px;color:var(--text-3)" id="ov-bat-detail">AC</div>
+            </div>
+            <div class="sep" style="margin:2px 0"></div>
+            <div style="display:flex;flex-direction:column;gap:9px">
+              <div class="bar-row">
+                <div class="bar-meta"><span style="color:var(--text-2);font-size:11.5px">CPU Fan</span><strong class="tabular" style="font-size:11.5px" id="ov-fan1">0% (0 RPM)</strong></div>
+                <div class="bar-track"><div class="bar-fill" id="bar-fan1" style="width:0%;background:linear-gradient(90deg,#38bdf8,#6366f1)"></div></div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-meta"><span style="color:var(--text-2);font-size:11.5px">GPU Fan</span><strong class="tabular" style="font-size:11.5px" id="ov-fan2">0% (0 RPM)</strong></div>
+                <div class="bar-track"><div class="bar-fill" id="bar-fan2" style="width:0%;background:linear-gradient(90deg,#f97316,#f43f5e)"></div></div>
+              </div>
+              <div id="ov-failsafe" style="display:none;color:var(--danger);font-size:10.5px;font-weight:700">THERMAL FAILSAFE ACTIVE (MAX FAN)</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-overview-bottom">
+          <!-- Quick Controls -->
+          <div class="card">
+            <div class="card-head">
+              <span class="card-kicker">Quick Controls</span>
+              <span class="pill accent" id="qc-profile-pill">Balanced</span>
+            </div>
+            <div class="mode-grid" id="ov-profile-grid">
+              <button class="mode-tile" data-prof="0">
+                <span class="mode-tile-row"><svg class="mode-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span class="mode-tile-title" data-i18n="profile_silent">Silent</span></span>
+              </button>
+              <button class="mode-tile active" data-prof="1">
+                <span class="mode-tile-row"><svg class="mode-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 12l4-4M12 7v1"/></svg><span class="mode-tile-title" data-i18n="profile_balanced">Balanced</span></span>
+              </button>
+              <button class="mode-tile" data-prof="2">
+                <span class="mode-tile-row"><svg class="mode-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg><span class="mode-tile-title" data-i18n="profile_performance">Performance</span></span>
+              </button>
+              <button class="mode-tile" data-prof="3">
+                <span class="mode-tile-row"><svg class="mode-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/></svg><span class="mode-tile-title" data-i18n="profile_custom">Custom</span></span>
+              </button>
+            </div>
+            <div class="sep" style="margin:2px 0"></div>
+            <div class="kv-row">
+              <span class="kv-label" data-i18n="turbo_boost">CPU Turbo Boost</span>
+              <button class="btn sm" id="ov-turbo-btn">Efficient</button>
+            </div>
+            <div class="kv-row">
+              <span class="kv-label" data-i18n="refresh_rate">Refresh Rate</span>
+              <button class="btn sm tabular" id="ov-hz-btn">144 Hz</button>
+            </div>
+            <div class="kv-row">
+              <span class="kv-label" data-i18n="power_plan">Windows Power Plan</span>
+              <button class="btn sm" id="ov-plan-btn">Balanced</button>
+            </div>
+          </div>
+
+          <!-- dGPU Wake Processes -->
+          <div class="card">
+            <div class="card-head">
+              <div style="display:flex;align-items:center;gap:8px">
+                <span class="card-kicker" data-i18n="dgpu_wake_apps">Apps Waking dGPU</span>
+                <span class="pill tabular" id="ov-wake-cnt" style="display:none">0</span>
+              </div>
+              <span class="pill ok" id="ov-dgpu-state">Asleep (D3)</span>
+            </div>
+            <div class="table-head"><span>Process</span><span>PID</span><span class="right">VRAM</span><span class="right">Task</span></div>
+            <div class="scroll-list" id="ov-wake-list">
+              <div class="empty-state" data-i18n="dgpu_no_wake_apps">No active dGPU processes (idle-safe).</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 1: FAN & POWER -->
+      <section class="page" id="page-1">
+        <div class="card">
+          <div class="card-head" style="flex-wrap:wrap">
+            <span class="card-title">Power Mode</span>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <button class="btn sm" id="fp-plan-btn">Plan: Balanced</button>
+              <div class="seg" id="fp-turbo-seg">
+                <button data-turbo="0" data-i18n="turbo_off">Off</button>
+                <button data-turbo="1" class="active" data-i18n="turbo_efficient">Efficient</button>
+                <button data-turbo="2" data-i18n="turbo_aggressive">Aggressive</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="mode-grid-4" id="fp-profile-grid">
+            <button class="mode-tile" data-prof="0"><span class="mode-tile-row"><svg class="mode-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span class="mode-tile-title" data-i18n="profile_silent">Silent</span></span><span class="mode-tile-sub">Cool &amp; Quiet</span></button>
+            <button class="mode-tile active" data-prof="1"><span class="mode-tile-row"><svg class="mode-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 12l4-4M12 7v1"/></svg><span class="mode-tile-title" data-i18n="profile_balanced">Balanced</span></span><span class="mode-tile-sub">Daily Optimal</span></button>
+            <button class="mode-tile" data-prof="2"><span class="mode-tile-row"><svg class="mode-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg><span class="mode-tile-title" data-i18n="profile_performance">Performance</span></span><span class="mode-tile-sub">Max Boost</span></button>
+            <button class="mode-tile" data-prof="3"><span class="mode-tile-row"><svg class="mode-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/></svg><span class="mode-tile-title" data-i18n="profile_custom">Custom</span></span><span class="mode-tile-sub">User Curve</span></button>
+          </div>
+
+          <div class="sep"></div>
+
+          <div class="card-head" style="flex-wrap:wrap">
+            <span class="card-title">Thermal Control</span>
+            <div class="seg" id="fp-thermal-seg">
+              <button data-th="max">MAX</button>
+              <button data-th="auto" class="active">AUTO</button>
+              <button data-th="manual">MANUAL</button>
+              <button data-th="min">MIN</button>
+            </div>
+            <div style="text-align:right">
+              <div class="tabular" style="font-size:16px;font-weight:700" id="fp-rpm-hero">0 RPM</div>
+              <div class="tabular" style="font-size:11px;color:var(--text-3)" id="fp-fans-sub">0% • 0%</div>
+            </div>
+          </div>
+
+          <div class="curve-grid">
+            <div style="display:flex;flex-direction:column;justify-content:center;gap:12px">
+              <div class="bar-row">
+                <div class="bar-meta"><strong id="fp-sysfan-lbl">System Fan (0 RPM)</strong><strong class="tabular" style="color:var(--accent)" id="fp-sysfan-pct">0%</strong></div>
+                <div class="bar-track" style="height:8px"><div class="bar-fill" id="fp-sysfan-bar" style="width:0%;background:linear-gradient(90deg,#38bdf8,#818cf8,#f43f5e)"></div></div>
+                <div class="bar-meta" style="font-size:10px;color:var(--text-3)"><span>LOW</span><span>HIGH</span></div>
+              </div>
+
+              <div class="toggle-row" id="fp-curve-toggle" style="background:var(--bg-well);border:1px solid var(--border)">
+                <span class="toggle-title" style="font-size:12px" data-i18n="fan_curve_enable">Enable Custom Curve</span>
+                <div class="switch" id="sw-curve"></div>
+              </div>
+
+              <div style="padding:11px 12px;border-radius:var(--r-sm);background:var(--bg-well);border:1px solid var(--border);display:flex;flex-direction:column;gap:5px">
+                <div style="display:flex;justify-content:space-between;font-size:10.5px;font-weight:700">
+                  <span id="fp-curve-mode-lbl" style="color:var(--text-3)">AUTO BIOS MODE</span>
+                  <span id="fp-dirty" style="display:none;color:var(--warn)">UNSAVED</span>
+                </div>
+                <div class="tabular" style="font-size:11.5px;color:var(--text-2)" id="fp-curve-summary">45°:30% | 60°:45% | 75°:65% | 85°:85% | 92°:100%</div>
+                <div style="font-size:10.5px;color:var(--text-3)" data-i18n="fan_curve_hint">Drag nodes and click Apply to commit safely.</div>
+              </div>
+
+              <div style="display:flex;gap:8px">
+                <button class="btn" id="btn-curve-reset" style="flex:1" data-i18n="reset">Reset</button>
+                <button class="btn primary" id="btn-curve-apply" style="flex:2" data-i18n="apply">Apply</button>
+              </div>
+            </div>
+
+            <div class="curve-canvas-box">
+              <div class="bar-meta" style="font-size:11.5px">
+                <strong class="tabular" id="fp-trigger-lbl">Trigger Max(CPU, GPU): --°C</strong>
+                <strong class="tabular t-cool" id="fp-live-lbl">Live: 0% (0 RPM)</strong>
+              </div>
+              <svg class="curve-svg" id="curve-svg" viewBox="0 0 560 220" preserveAspectRatio="none"></svg>
+              <div class="curve-tooltip tabular" id="curve-tip"></div>
+              <div class="bar-meta" style="font-size:10px;color:var(--text-3)"><span>30°C</span><span>Temperature</span><span>100°C</span></div>
+            </div>
+          </div>
+
+          <div class="thermal-strip">
+            <span style="font-weight:600;color:var(--text-2)">Live Thermals</span>
+            <div class="thermal-metrics">
+              <div class="thermal-stat"><div class="thermal-val tabular t-cool" id="fp-cpu-t">--°C</div><div class="thermal-lbl">CPU Temp</div></div>
+              <div class="thermal-stat"><div class="thermal-val tabular t-sleep" id="fp-gpu-t">D3</div><div class="thermal-lbl">GPU Temp</div></div>
+              <div class="thermal-stat"><div class="thermal-val tabular" id="fp-cpu-load">0%</div><div class="thermal-lbl">CPU Load</div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: GPU & DISPLAY -->
+      <section class="page" id="page-2">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title" data-i18n="mux_switch">MUX Switch</span>
+              <span class="pill warn" id="gpu-mux-pill">Restart Required</span>
+            </div>
+            <div class="mode-grid">
+              <button class="mode-tile active" id="mux-hybrid"><span class="mode-tile-title">Hybrid (Optimus)</span><span class="mode-tile-sub">Auto iGPU + dGPU • Best battery</span></button>
+              <button class="mode-tile" id="mux-discrete"><span class="mode-tile-title">Discrete (dGPU)</span><span class="mode-tile-sub">Direct output • Max FPS</span></button>
+            </div>
+            <div style="font-size:11.5px;color:var(--text-3)" id="gpu-mux-note">Changing GPU mode requires a system restart.</div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title" data-i18n="refresh_rate">Refresh Rate</span>
+              <span class="pill cool tabular" id="gpu-hz-pill">144 Hz Active</span>
+            </div>
+            <div class="mode-grid">
+              <button class="mode-tile" id="hz-60"><span class="mode-tile-title tabular">60 Hz</span><span class="mode-tile-sub">Battery Saver</span></button>
+              <button class="mode-tile active" id="hz-max"><span class="mode-tile-title tabular" id="hz-max-lbl">144 Hz</span><span class="mode-tile-sub">High Refresh Gaming</span></button>
+            </div>
+            <div style="font-size:11.5px;color:var(--text-3)" id="gpu-panel-lbl">Internal Display: 1920x1080 @ 144 Hz</div>
+          </div>
+        </div>
+
+        <div class="card" style="flex:1">
+          <div class="card-head">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="card-title" data-i18n="dgpu_wake_apps">Apps Waking dGPU</span>
+              <span class="pill tabular" id="gpu-wake-cnt" style="display:none">0</span>
+            </div>
+            <span class="pill ok" id="gpu-dgpu-state">Asleep (D3)</span>
+          </div>
+          <div class="table-head"><span>Process</span><span>PID</span><span class="right">VRAM</span><span class="right">Task</span></div>
+          <div class="scroll-list" id="gpu-wake-list" style="max-height:none">
+            <div class="empty-state" data-i18n="dgpu_no_wake_apps">No active dGPU processes (idle-safe).</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: KEYBOARD RGB -->
+      <section class="page" id="page-3">
+        <div class="card">
+          <div class="card-head">
+            <div style="display:flex;align-items:center;gap:10px">
+              <span class="card-title" data-i18n="keyboard_light">Keyboard Light</span>
+              <span class="pill tabular" id="kbd-status-pill">100% • #10B981</span>
+            </div>
+            <button class="btn sm ok-active" id="kbd-power-btn">Power: ON</button>
+          </div>
+          <div class="kbd-deck" id="kbd-deck">
+            <div class="kbd-zone" data-zone="3">
+              <div class="key-row"><div class="keycap">W</div></div>
+              <div class="key-row"><div class="keycap">A</div><div class="keycap">S</div><div class="keycap">D</div></div>
+              <span style="font-size:10px;color:var(--text-3)">WASD</span>
+            </div>
+            <div class="kbd-zone" data-zone="2">
+              <div class="key-row"><div class="keycap"></div><div class="keycap"></div><div class="keycap"></div><div class="keycap"></div></div>
+              <div class="key-row"><div class="keycap"></div><div class="keycap"></div><div class="keycap"></div><div class="keycap"></div></div>
+              <span style="font-size:10px;color:var(--text-3)">Left</span>
+            </div>
+            <div class="kbd-zone" data-zone="1">
+              <div class="key-row"><div class="keycap"></div><div class="keycap"></div><div class="keycap"></div><div class="keycap"></div></div>
+              <div class="key-row"><div class="keycap"></div><div class="keycap"></div><div class="keycap"></div><div class="keycap"></div></div>
+              <span style="font-size:10px;color:var(--text-3)">Center</span>
+            </div>
+            <div class="kbd-zone selected" data-zone="0">
+              <div class="key-row"><div class="keycap"></div><div class="keycap"></div><div class="keycap"></div></div>
+              <div class="key-row"><div class="keycap"></div><div class="keycap"></div><div class="keycap"></div></div>
+              <span style="font-size:10px;color:var(--text-3)">Right</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head">
+              <span class="card-kicker">Color Palette</span>
+              <input type="color" id="kbd-color-native" value="#10b981" style="width:32px;height:24px;border:0;background:none;cursor:pointer"/>
+            </div>
+            <div class="swatch-row" id="kbd-swatches">
+              <button class="swatch" data-rgb="56,189,248"><span style="background:#38bdf8"></span></button>
+              <button class="swatch" data-rgb="16,185,129"><span style="background:#10b981"></span></button>
+              <button class="swatch" data-rgb="249,115,22"><span style="background:#f97316"></span></button>
+              <button class="swatch" data-rgb="244,63,94"><span style="background:#f43f5e"></span></button>
+              <button class="swatch" data-rgb="251,191,36"><span style="background:#fbbf24"></span></button>
+              <button class="swatch" data-rgb="99,102,241"><span style="background:#6366f1"></span></button>
+              <button class="swatch" data-rgb="168,85,247"><span style="background:#a855f7"></span></button>
+              <button class="swatch" data-rgb="255,255,255"><span style="background:#ffffff"></span></button>
+            </div>
+            <div class="sep" style="margin:2px 0"></div>
+            <div class="slider-row"><label>Red</label><input type="range" id="sl-r" min="0" max="255" value="16" style="--slider-c:#f43f5e"><output class="tabular" id="out-r">16</output></div>
+            <div class="slider-row"><label>Green</label><input type="range" id="sl-g" min="0" max="255" value="185" style="--slider-c:#22d987"><output class="tabular" id="out-g">185</output></div>
+            <div class="slider-row"><label>Blue</label><input type="range" id="sl-b" min="0" max="255" value="129" style="--slider-c:#38bdf8"><output class="tabular" id="out-b">129</output></div>
+          </div>
+
+          <div class="card">
+            <div class="card-kicker">Lighting Effect</div>
+            <div class="mode-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))" id="kbd-effects">
+              <button class="mode-tile active" data-eff="0"><span class="mode-tile-title">Static</span><span class="mode-tile-sub">Solid</span></button>
+              <button class="mode-tile" data-eff="1"><span class="mode-tile-title">Breathing</span><span class="mode-tile-sub">Pulse</span></button>
+              <button class="mode-tile" data-eff="2"><span class="mode-tile-title">Cycle</span><span class="mode-tile-sub">Spectrum</span></button>
+            </div>
+            <div class="sep" style="margin:2px 0"></div>
+            <div class="card-kicker">Brightness</div>
+            <div class="slider-row"><label>Intensity</label><input type="range" id="sl-br" min="0" max="100" value="100"><output class="tabular" id="out-br">100%</output></div>
+            <div style="display:flex;gap:8px">
+              <button class="btn sm" style="flex:1" data-br="0">Off</button>
+              <button class="btn sm" style="flex:1" data-br="50">50%</button>
+              <button class="btn sm" style="flex:1" data-br="100">100%</button>
+            </div>
+            <div id="kbd-zone-bar" style="display:none;flex-direction:column;gap:8px;margin-top:4px">
+              <div class="sep" style="margin:0"></div>
+              <div class="card-kicker">Active Zone</div>
+              <div style="display:flex;gap:6px">
+                <button class="btn sm" style="flex:1" data-zbtn="3">WASD</button>
+                <button class="btn sm" style="flex:1" data-zbtn="2">Left</button>
+                <button class="btn sm" style="flex:1" data-zbtn="1">Center</button>
+                <button class="btn sm active" style="flex:1" data-zbtn="0">Right</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: AUTOMATIONS -->
+      <section class="page" id="page-4">
+        <div class="card">
+          <div class="grid-2" style="gap:4px 18px">
+            <div class="toggle-row" data-auto="ac_dc"><span class="toggle-title" data-i18n="ac_dc_auto">Auto-switch on AC / Battery</span><div class="switch on"></div></div>
+            <div class="toggle-row" data-auto="game_detect"><span class="toggle-title" data-i18n="game_detect">Auto-detect fullscreen games</span><div class="switch on"></div></div>
+            <div class="toggle-row" data-auto="dc_60hz"><span class="toggle-title" data-i18n="dc_60hz">Switch panel to 60 Hz on battery</span><div class="switch on"></div></div>
+            <div class="toggle-row" data-auto="omen_key"><span class="toggle-title" data-i18n="omen_key">Capture OMEN hardware key</span><div class="switch on"></div></div>
+            <div class="toggle-row" data-auto="dc_kbd"><span class="toggle-title" data-i18n="dc_dim_kbd">Dim / turn off keyboard on battery</span><div class="switch on"></div></div>
+            <div class="toggle-row" data-auto="osd"><span class="toggle-title" data-i18n="osd_enable">Show minimal click-through OSD</span><div class="switch on"></div></div>
+          </div>
+        </div>
+
+        <div class="grid-2" style="flex:1;min-height:260px">
+          <!-- Active Rules + Manual Add -->
+          <div class="card">
+            <div class="card-head">
+              <div style="display:flex;align-items:center;gap:8px">
+                <span class="card-kicker">Active .exe Rules</span>
+                <span class="pill tabular" id="rules-cnt" style="display:none">0</span>
+              </div>
+              <span style="font-size:11px;color:var(--text-3)">Manual fallback</span>
+            </div>
+            <div class="input-row">
+              <input class="text-input" id="rule-exe-input" placeholder="Cyberpunk2077.exe"/>
+              <button class="btn sm" id="rule-prof-btn">Performance</button>
+              <button class="btn sm primary" id="rule-add-btn">Add</button>
+            </div>
+            <div class="sep" style="margin:2px 0"></div>
+            <div class="scroll-list" id="rules-list" style="max-height:none">
+              <div class="empty-state">No rules yet — add from Detected Games or type any .exe above.</div>
+            </div>
+          </div>
+
+          <!-- Detected Games -->
+          <div class="card">
+            <div class="card-head">
+              <div style="display:flex;align-items:center;gap:8px">
+                <span class="card-kicker">Detected Games</span>
+                <span class="pill cool tabular" id="games-cnt" style="display:none">0</span>
+              </div>
+              <div style="display:flex;gap:6px">
+                <button class="btn xs" id="games-prof-btn">Performance</button>
+                <button class="btn xs primary" id="games-scan-btn">Scan</button>
+              </div>
+            </div>
+            <div class="sep" style="margin:2px 0"></div>
+            <div class="scroll-list" id="games-list" style="max-height:none">
+              <div class="empty-state">Scanning Steam, Epic, Xbox, Battle.net, Riot, GOG, Ubisoft, EA...</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: SETTINGS -->
+      <section class="page" id="page-5">
+        <div class="card">
+          <div class="card-kicker">Appearance &amp; System</div>
+          <div class="kv-row">
+            <span class="kv-label" data-i18n="theme_label">Theme</span>
+            <div class="seg" id="set-theme-seg">
+              <button data-theme="0" class="active" data-i18n="theme_system">System</button>
+              <button data-theme="1" data-i18n="theme_dark">Dark</button>
+              <button data-theme="2" data-i18n="theme_light">Light</button>
+            </div>
+          </div>
+          <div class="kv-row" style="flex-wrap:wrap">
+            <span class="kv-label" data-i18n="language_label">Language</span>
+            <div class="seg" id="set-lang-seg">
+              <button data-lang="0" class="active">EN</button>
+              <button data-lang="1">TR</button>
+              <button data-lang="2">DE</button>
+              <button data-lang="3">FR</button>
+              <button data-lang="4">ES</button>
+              <button data-lang="5">RU</button>
+              <button data-lang="6">ZH</button>
+              <button data-lang="7">PT</button>
+            </div>
+          </div>
+          <div class="kv-row">
+            <span class="kv-label" data-i18n="tray_temp_label">Tray Live Temperature</span>
+            <div class="seg" id="set-tray-seg">
+              <button data-tray="0" class="active" data-i18n="turbo_off">Off</button>
+              <button data-tray="1">CPU °C</button>
+              <button data-tray="2">GPU °C</button>
+            </div>
+          </div>
+          <div class="sep" style="margin:2px 0"></div>
+          <div class="toggle-row" id="set-startup-row">
+            <div>
+              <div class="toggle-title" data-i18n="startup_task">Start automatically with Windows (Task Scheduler)</div>
+              <div class="toggle-sub" data-i18n="admin_notice">Administrator permission is required for direct HP BIOS hardware control.</div>
+            </div>
+            <div class="switch" id="sw-startup"></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title" data-i18n="hp_services_title">HP Service Conflict Guard</div>
+            <div style="font-size:12px;color:var(--text-2)" id="set-hp-status">Checking...</div>
+            <div style="display:flex;gap:8px;margin-top:4px">
+              <button class="btn danger-solid" style="flex:1" id="btn-hp-stop" data-i18n="hp_services_stop">Stop &amp; Disable HP Services</button>
+              <button class="btn" style="flex:1" id="btn-hp-restore" data-i18n="hp_services_restore">Restore Original State</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title" data-i18n="updates_title">Updates &amp; Diagnostics</div>
+            <div style="font-size:12px;color:var(--text-2)" id="set-ver-info">Current build: v0.1.0</div>
+            <div style="display:flex;gap:8px;margin-top:4px">
+              <button class="btn" style="flex:1" id="btn-check-upd" data-i18n="updates_check">Check for Updates</button>
+              <button class="btn" style="flex:1" id="btn-save-diag" data-i18n="diag_save">Save Report</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: ADVANCED -->
+      <section class="page" id="page-6">
+        <div class="card" id="adv-locked" style="border-color:rgba(244,63,94,0.4)">
+          <div class="card-title" style="color:var(--danger)" data-i18n="advanced_lock_title">Hardware-Level Advanced Settings</div>
+          <p style="font-size:13px;line-height:1.55;color:var(--text-2)" data-i18n="advanced_lock_body">These controls modify thermal failsafe thresholds, hysteresis, watchdog intervals, and raw BIOS fan scaling.</p>
+          <div><button class="btn danger-solid" id="btn-adv-unlock" data-i18n="advanced_unlock">I Understand — Unlock Advanced Settings</button></div>
+        </div>
+
+        <div class="card" id="adv-unlocked" style="display:none">
+          <div class="card-title" style="color:var(--warn)" data-i18n="advanced_lock_title">Hardware-Level Advanced Settings</div>
+          <div class="stepper-row"><span>Thermal Failsafe: <strong class="tabular" id="adv-v-fs">95°C</strong></span><div class="stepper-btns"><button class="btn sm" data-step="fs,-1">-1</button><button class="btn sm" data-step="fs,1">+1</button></div></div>
+          <div class="stepper-row"><span>Hysteresis Up / Down: <strong class="tabular" id="adv-v-hyst">+5°C / -7°C</strong></span><div class="stepper-btns"><button class="btn sm" data-step="hu,-1">Up-</button><button class="btn sm" data-step="hu,1">Up+</button><button class="btn sm" data-step="hd,-1">Dn-</button><button class="btn sm" data-step="hd,1">Dn+</button></div></div>
+          <div class="stepper-row"><span>Response Delay: <strong class="tabular" id="adv-v-delay">3 s</strong></span><div class="stepper-btns"><button class="btn sm" data-step="delay,-1">-1</button><button class="btn sm" data-step="delay,1">+1</button></div></div>
+          <div class="stepper-row"><span>BIOS Watchdog Refresh: <strong class="tabular" id="adv-v-wd">45 s</strong></span><div class="stepper-btns"><button class="btn sm" data-step="wd,-5">-5</button><button class="btn sm" data-step="wd,5">+5</button></div></div>
+          <div class="stepper-row"><span>Raw BIOS Max Fan Level: <strong class="tabular" id="adv-v-max">55</strong></span><div class="stepper-btns"><button class="btn sm" data-step="max,-5">-5</button><button class="btn sm" data-step="max,5">+5</button></div></div>
+          <div style="margin-top:6px"><button class="btn primary" id="btn-adv-save" data-i18n="apply">Apply</button></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span class="footer-disclaimer" data-i18n="disclaimer_footer">Unofficial open-source utility for HP OMEN / Victus. Not affiliated with HP Inc.</span>
+      <span class="toast" id="toast"></span>
+    </footer>
+  </div>
+</div>
+<script>/*__MAIN_JS__*/</script>
+</body>
+</html>
