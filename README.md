@@ -13,7 +13,7 @@ A lightweight control utility for HP OMEN and Victus laptops on Windows 11. No a
 </div>
 
 <p align="center">
-  <img src="assets/screenshots/overview.jpg" alt="Omenway Overview dashboard with live temperatures, fan speeds, quick controls, and apps waking the discrete GPU" width="820" />
+  <img src="assets/screenshots/overview.png" alt="Omenway Overview dashboard with live temperatures, fan speeds, quick controls, and apps waking the discrete GPU" width="820" />
 </p>
 
 <details>
@@ -23,17 +23,17 @@ A lightweight control utility for HP OMEN and Victus laptops on Windows 11. No a
 
 <p align="center">
   <strong>Fan & Power</strong><br />
-  <img src="assets/screenshots/fan-power.jpg" alt="Fan and Power tab with power modes, quick fan switches, and interactive fan curve editor" width="820" />
+  <img src="assets/screenshots/fan-power.png" alt="Fan and Power tab with power modes, quick fan switches, and interactive fan curve editor" width="820" />
 </p>
 
 <p align="center">
   <strong>GPU & Display</strong><br />
-  <img src="assets/screenshots/gpu-display.jpg" alt="GPU and Display tab with graphics mode switch, refresh rate toggle, and apps waking the discrete GPU" width="820" />
+  <img src="assets/screenshots/gpu-display.png" alt="GPU and Display tab with graphics mode switch, refresh rate toggle, and apps waking the discrete GPU" width="820" />
 </p>
 
 <p align="center">
   <strong>Keyboard RGB</strong><br />
-  <img src="assets/screenshots/keyboard-rgb.jpg" alt="Keyboard RGB tab with color palette, lighting effects, and brightness presets" width="820" />
+  <img src="assets/screenshots/keyboard-rgb.png" alt="Keyboard RGB tab with color palette, lighting effects, and brightness presets" width="820" />
 </p>
 
 </details>
