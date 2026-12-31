@@ -39,7 +39,7 @@
   "dc_dim_kbd": "Dim / turn off keyboard on battery",
   "game_detect": "Auto-detect fullscreen games",
   "omen_key": "Capture OMEN hardware key",
-  "osd_enable": "Show minimal click-through OSD",
+  "osd_enable": "Show profile change notifications (top-right)",
   "theme_label": "Theme",
   "theme_system": "System",
   "theme_dark": "Dark",

@@ -183,7 +183,7 @@ fn end_to_end_automation_and_config_persistence_pipeline() {
     let reloaded = store.load();
     assert_eq!(reloaded.automation.app_rules.len(), 1);
 
-    // 1. Game detection switches on manual rule and restores on exit
+    // 1. Game detection switches on manual rule, stays active across Alt-Tab, and restores only on process exit
     let mut gd = GameDetectEngine::default();
     let sw = gd.evaluate(
         &ForegroundAppEvent {
@@ -200,11 +200,29 @@ fn end_to_end_automation_and_config_persistence_pipeline() {
             ..
         }
     ));
-    let rest = gd.evaluate(
-        &ForegroundAppEvent {
-            exe_name: "explorer.exe".into(),
-            is_fullscreen: false,
-        },
+    // Alt-Tab while DaVinci.exe is still running -> stays on Custom
+    assert_eq!(
+        gd.evaluate(
+            &ForegroundAppEvent {
+                exe_name: "explorer.exe".into(),
+                is_fullscreen: false,
+            },
+            &reloaded.automation,
+            ProfileId::Custom,
+        ),
+        GameDetectDecision::NoChange
+    );
+    assert_eq!(
+        gd.evaluate_running_processes(
+            &["explorer.exe".into(), "DaVinci.exe".into()],
+            &reloaded.automation,
+            ProfileId::Custom,
+        ),
+        GameDetectDecision::NoChange
+    );
+    // Process exits -> restores Balanced
+    let rest = gd.evaluate_running_processes(
+        &["explorer.exe".into()],
         &reloaded.automation,
         ProfileId::Custom,
     );

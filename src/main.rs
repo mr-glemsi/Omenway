@@ -593,7 +593,9 @@ fn main() {
                                 s.config.active_profile,
                             );
                             match dec {
-                                GameDetectDecision::SwitchProfile { profile, reason } => {
+                                GameDetectDecision::SwitchProfile { profile, reason }
+                                    if s.config.active_profile != profile =>
+                                {
                                     let _ = s.apply_profile_auto(profile);
                                     s.show_osd_if_enabled(
                                         "AUTO PROFILE",
@@ -604,7 +606,9 @@ fn main() {
                                         &format!("Omenway — {}", profile.as_str()),
                                     );
                                 }
-                                GameDetectDecision::RestoreProfile(prev) => {
+                                GameDetectDecision::RestoreProfile(prev)
+                                    if s.config.active_profile != prev =>
+                                {
                                     let _ = s.apply_profile_auto(prev);
                                     s.show_osd_if_enabled(
                                         "OMENWAY",
@@ -615,7 +619,7 @@ fn main() {
                                         &format!("Omenway — {}", prev.as_str()),
                                     );
                                 }
-                                GameDetectDecision::NoChange => {}
+                                _ => {}
                             }
                         }
                     }
@@ -648,15 +652,20 @@ fn main() {
                         }
                         std::thread::sleep(Duration::from_millis(500));
                     }
-                    // Sample dGPU outside SharedAppState mutex (zero lock contention, never wakes D3).
-                    let gpu_mon = {
+                    // Sample dGPU & running game processes outside SharedAppState mutex (zero lock contention).
+                    let (gpu_mon, need_proc_poll) = {
                         let Ok(guard) = wd_state.lock() else {
                             continue;
                         };
-                        if !guard.wmi.is_available() {
-                            continue;
-                        }
-                        Arc::clone(&guard.gpu_monitor)
+                        let poll = guard
+                            .game_detect
+                            .needs_process_poll(&guard.config.automation);
+                        (Arc::clone(&guard.gpu_monitor), poll)
+                    };
+                    let running_exes = if need_proc_poll {
+                        Some(game_detect::list_running_process_exes())
+                    } else {
+                        None
                     };
                     let gpu_t = if !gpu_mon.probe_power_state().is_asleep() {
                         gpu_mon.sample_if_awake(false).temp_c
@@ -667,6 +676,41 @@ fn main() {
                     let Ok(mut guard) = wd_state.lock() else {
                         continue;
                     };
+
+                    // Reconcile tracked game/rule processes (keeps profile while Alt-Tabbed,
+                    // restores only when the `.exe` actually exits, and detects background `.exe` rules).
+                    if let Some(ref exes) = running_exes {
+                        let s = &mut *guard;
+                        if !s.fan_engine.is_manual_override_active() {
+                            let dec = s.game_detect.evaluate_running_processes(
+                                exes,
+                                &s.config.automation,
+                                s.config.active_profile,
+                            );
+                            match dec {
+                                GameDetectDecision::SwitchProfile { profile, reason }
+                                    if s.config.active_profile != profile =>
+                                {
+                                    let _ = s.apply_profile_auto(profile);
+                                    s.show_osd_if_enabled(
+                                        "AUTO PROFILE",
+                                        &format!("{} ({reason})", profile.as_str()),
+                                    );
+                                }
+                                GameDetectDecision::RestoreProfile(prev)
+                                    if s.config.active_profile != prev =>
+                                {
+                                    let _ = s.apply_profile_auto(prev);
+                                    s.show_osd_if_enabled(
+                                        "OMENWAY",
+                                        &format!("Restored: {}", prev.as_str()),
+                                    );
+                                }
+                                _ => {}
+                            }
+                        }
+                    }
+
                     if !guard.wmi.is_available() {
                         continue;
                     }

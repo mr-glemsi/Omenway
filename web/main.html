@@ -65,7 +65,7 @@
 
     <div class="wmi-chip">
       <div class="wmi-left"><span class="dot-live" id="wmi-dot"></span><span id="wmi-label">WMI Ready</span></div>
-      <span id="app-ver">v0.1.1</span>
+      <span id="app-ver">v0.1.2</span>
     </div>
   </aside>
 
@@ -473,7 +473,7 @@
             <div class="toggle-row" data-auto="dc_60hz"><span class="toggle-title" data-i18n="dc_60hz">Switch panel to 60 Hz on battery</span><div class="switch on"></div></div>
             <div class="toggle-row" data-auto="omen_key"><span class="toggle-title" data-i18n="omen_key">Capture OMEN hardware key</span><div class="switch on"></div></div>
             <div class="toggle-row" data-auto="dc_kbd"><span class="toggle-title" data-i18n="dc_dim_kbd">Dim / turn off keyboard on battery</span><div class="switch on"></div></div>
-            <div class="toggle-row" data-auto="osd"><span class="toggle-title" data-i18n="osd_enable">Show minimal click-through OSD</span><div class="switch on"></div></div>
+            <div class="toggle-row" data-auto="osd"><span class="toggle-title" data-i18n="osd_enable">Show profile change notifications (top-right)</span><div class="switch on"></div></div>
           </div>
         </div>
 
@@ -552,6 +552,10 @@
             </div>
           </div>
           <div class="sep" style="margin:2px 0"></div>
+          <div class="toggle-row" data-auto="osd">
+            <span class="toggle-title" data-i18n="osd_enable">Show profile change notifications (top-right)</span>
+            <div class="switch on"></div>
+          </div>
           <div class="toggle-row" id="set-startup-row">
             <div>
               <div class="toggle-title" data-i18n="startup_task">Start automatically with Windows (Task Scheduler)</div>
@@ -573,7 +577,7 @@
 
           <div class="card">
             <div class="card-title" data-i18n="updates_title">Updates &amp; Diagnostics</div>
-            <div style="font-size:12px;color:var(--text-2)" id="set-ver-info">Current build: v0.1.1</div>
+            <div style="font-size:12px;color:var(--text-2)" id="set-ver-info">Current build: v0.1.2</div>
             <div style="display:flex;gap:8px;margin-top:4px">
               <button class="btn" style="flex:1" id="btn-check-upd" data-i18n="updates_check">Check for Updates</button>
               <button class="btn" style="flex:1" id="btn-save-diag" data-i18n="diag_save">Save Report</button>

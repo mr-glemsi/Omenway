@@ -3,7 +3,7 @@
 ; and safe BIOS Auto-Fan handback before upgrade or uninstall.
 
 #define MyAppName "Omenway"
-#define MyAppVersion "0.1.1"
+#define MyAppVersion "0.1.2"
 #define MyAppPublisher "mr-glemsi"
 #define MyAppURL "https://github.com/mr-glemsi/Omenway"
 #define MyAppExeName "omenway.exe"

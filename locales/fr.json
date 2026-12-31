@@ -39,7 +39,7 @@
   "dc_dim_kbd": "Réduire le clavier sur batterie",
   "game_detect": "Détection auto des jeux plein écran",
   "omen_key": "Capturer la touche OMEN",
-  "osd_enable": "Afficher l'OSD transparent minimal",
+  "osd_enable": "Afficher les notifications de changement de profil (en haut à droite)",
   "theme_label": "Thème",
   "theme_system": "Système",
   "theme_dark": "Sombre",

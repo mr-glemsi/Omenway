@@ -39,7 +39,7 @@
   "dc_dim_kbd": "电池模式下调暗或关闭键盘灯",
   "game_detect": "自动识别全屏游戏",
   "omen_key": "接管 OMEN 快捷键",
-  "osd_enable": "显示轻量穿透 OSD 提示",
+  "osd_enable": "显示配置切换通知（右上角）",
   "theme_label": "主题",
   "theme_system": "跟随系统",
   "theme_dark": "深色",

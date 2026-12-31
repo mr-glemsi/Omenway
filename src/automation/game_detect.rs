@@ -119,19 +119,44 @@ pub enum GameDetectDecision {
     RestoreProfile(ProfileId),
 }
 
-/// Evaluates foreground window changes against manual `.exe` rules and fullscreen game detection.
+/// Evaluates foreground window changes and running process lifetimes against manual `.exe` rules
+/// and automatic fullscreen game detection.
+///
+/// Key guarantees:
+/// - Alt-Tabbing out of an active game/rule app NEVER reverts the profile while its `.exe`
+///   process is still running in the background.
+/// - Entering a game/rule app when the system is ALREADY on its target profile is a silent no-op
+///   (no redundant profile switch, no OSD spam, and exiting later will not change the user's profile).
+/// - Manually switching profiles during a running game clears the pending restore and suppresses
+///   re-triggering that game until its process actually exits.
 #[derive(Debug, Default)]
 pub struct GameDetectEngine {
     saved_profile: Option<ProfileId>,
     active_override_exe: Option<String>,
+    active_is_rule: bool,
+    user_overrode_session: bool,
 }
 
 impl GameDetectEngine {
-    /// Call whenever the user manually picks a profile or fan override so leaving a fullscreen
-    /// window never reverts the user's explicit choice back to an older saved profile.
+    /// Call whenever the user manually picks a profile or fan override so exiting the game later
+    /// never reverts the user's explicit choice, and Alt-Tabbing back into the same still-running
+    /// game never overrides or spams OSD notifications.
     pub fn on_manual_override(&mut self) {
         self.saved_profile = None;
-        self.active_override_exe = None;
+        if self.active_override_exe.is_some() {
+            self.user_overrode_session = true;
+        }
+    }
+
+    /// Returns `true` when the lightweight 2s background process check should run
+    /// (either a game/rule session is active, or the user has at least one enabled `.exe` rule).
+    pub fn needs_process_poll(&self, cfg: &AutomationConfig) -> bool {
+        self.active_override_exe.is_some() || cfg.app_rules.iter().any(|r| r.enabled)
+    }
+
+    /// Currently tracked game/rule executable name (lowercase), if any.
+    pub fn active_tracked_exe(&self) -> Option<&str> {
+        self.active_override_exe.as_deref()
     }
 
     pub fn evaluate(
@@ -157,10 +182,15 @@ impl GameDetectEngine {
             if self.active_override_exe.as_deref() == Some(exe_lower.as_str()) {
                 return GameDetectDecision::NoChange;
             }
+            self.active_override_exe = Some(exe_lower);
+            self.active_is_rule = true;
+            self.user_overrode_session = false;
+            if current_profile == rule.profile {
+                return GameDetectDecision::NoChange;
+            }
             if self.saved_profile.is_none() {
                 self.saved_profile = Some(current_profile);
             }
-            self.active_override_exe = Some(exe_lower);
             return GameDetectDecision::SwitchProfile {
                 profile: rule.profile,
                 reason: format!("Rule: {}", rule.exe_name),
@@ -172,22 +202,96 @@ impl GameDetectEngine {
             if self.active_override_exe.as_deref() == Some(exe_lower.as_str()) {
                 return GameDetectDecision::NoChange;
             }
+            // Do not let another fullscreen window displace an active explicit user `.exe` rule.
+            if self.active_is_rule && self.active_override_exe.is_some() {
+                return GameDetectDecision::NoChange;
+            }
+            self.active_override_exe = Some(exe_lower);
+            self.active_is_rule = false;
+            self.user_overrode_session = false;
+            if current_profile == ProfileId::Performance {
+                return GameDetectDecision::NoChange;
+            }
             if self.saved_profile.is_none() {
                 self.saved_profile = Some(current_profile);
             }
-            self.active_override_exe = Some(exe_lower);
             return GameDetectDecision::SwitchProfile {
                 profile: ProfileId::Performance,
                 reason: format!("Fullscreen: {}", event.exe_name),
             };
         }
 
-        // 3. Left game / rule app -> restore pre-game profile
-        if self.active_override_exe.is_some() {
-            self.active_override_exe = None;
-            if let Some(prev) = self.saved_profile.take() {
-                return GameDetectDecision::RestoreProfile(prev);
+        // 3. Alt-Tab / focus moved to a non-game window: keep the active profile until the
+        // tracked game/rule process actually exits (verified by `evaluate_running_processes`).
+        GameDetectDecision::NoChange
+    }
+
+    /// Reconciles the tracked session against currently running Windows process `.exe` names.
+    ///
+    /// - Keeps the active profile while the tracked `.exe` is still running (even when Alt-Tabbed).
+    /// - Restores the saved pre-game profile only after the tracked `.exe` actually exits
+    ///   (and only if it differs from `current_profile` and no other enabled `.exe` rule is running).
+    /// - Also activates any enabled manual `.exe` rule whose process is already running in the background.
+    pub fn evaluate_running_processes(
+        &mut self,
+        running_exes: &[String],
+        cfg: &AutomationConfig,
+        current_profile: ProfileId,
+    ) -> GameDetectDecision {
+        // 1. Check whether the currently tracked game/rule process is still alive
+        if let Some(active_exe) = self.active_override_exe.clone() {
+            let still_running = running_exes
+                .iter()
+                .any(|p| p.trim().eq_ignore_ascii_case(&active_exe));
+            let rule_removed =
+                self.active_is_rule && find_matching_rule(&cfg.app_rules, &active_exe).is_none();
+
+            if still_running && !rule_removed {
+                return GameDetectDecision::NoChange;
             }
+
+            // Tracked process exited (or its manual rule was removed) -> clear session
+            self.active_override_exe = None;
+            self.active_is_rule = false;
+            self.user_overrode_session = false;
+
+            // If another enabled manual `.exe` rule is still running, hand over to it seamlessly
+            if let Some(next_rule) = find_first_running_rule(&cfg.app_rules, running_exes) {
+                self.active_override_exe = Some(next_rule.exe_name.trim().to_ascii_lowercase());
+                self.active_is_rule = true;
+                if current_profile == next_rule.profile {
+                    return GameDetectDecision::NoChange;
+                }
+                return GameDetectDecision::SwitchProfile {
+                    profile: next_rule.profile,
+                    reason: format!("Rule: {}", next_rule.exe_name),
+                };
+            }
+
+            if let Some(prev) = self.saved_profile.take() {
+                if prev != current_profile {
+                    return GameDetectDecision::RestoreProfile(prev);
+                }
+            }
+            return GameDetectDecision::NoChange;
+        }
+
+        // 2. No active session: detect enabled manual `.exe` rules running in the background
+        if let Some(rule) = find_first_running_rule(&cfg.app_rules, running_exes) {
+            let exe_lower = rule.exe_name.trim().to_ascii_lowercase();
+            self.active_override_exe = Some(exe_lower);
+            self.active_is_rule = true;
+            self.user_overrode_session = false;
+            if current_profile == rule.profile {
+                return GameDetectDecision::NoChange;
+            }
+            if self.saved_profile.is_none() {
+                self.saved_profile = Some(current_profile);
+            }
+            return GameDetectDecision::SwitchProfile {
+                profile: rule.profile,
+                reason: format!("Rule: {}", rule.exe_name),
+            };
         }
 
         GameDetectDecision::NoChange
@@ -198,6 +302,36 @@ fn find_matching_rule<'a>(rules: &'a [AppProfileRule], exe_lower: &str) -> Optio
     rules
         .iter()
         .find(|r| r.enabled && r.exe_name.trim().to_ascii_lowercase() == exe_lower)
+}
+
+fn find_first_running_rule<'a>(
+    rules: &'a [AppProfileRule],
+    running_exes: &[String],
+) -> Option<&'a AppProfileRule> {
+    rules.iter().find(|r| {
+        if !r.enabled {
+            return false;
+        }
+        let target = r.exe_name.trim();
+        !target.is_empty()
+            && running_exes
+                .iter()
+                .any(|p| p.trim().eq_ignore_ascii_case(target))
+    })
+}
+
+/// Returns all currently running process executable basenames (e.g. `"RustClient.exe"`).
+/// Uses `CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS)` so anti-cheat protected games
+/// (EAC, Vanguard, BattlEye) are still visible reliably without needing `OpenProcess`.
+pub fn list_running_process_exes() -> Vec<String> {
+    #[cfg(windows)]
+    {
+        win_hook::list_running_exes()
+    }
+    #[cfg(not(windows))]
+    {
+        Vec::new()
+    }
 }
 
 fn is_ignored_fullscreen_exe(exe_lower: &str) -> bool {
@@ -231,6 +365,10 @@ mod win_hook {
     use windows::Win32::Foundation::{CloseHandle, HWND, RECT};
     use windows::Win32::Graphics::Gdi::{
         GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+    };
+    use windows::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
+        TH32CS_SNAPPROCESS,
     };
     use windows::Win32::System::Threading::{
         OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
@@ -389,6 +527,36 @@ mod win_hook {
             w >= mw && h >= mh && win_rect.left <= mr.left && win_rect.top <= mr.top
         }
     }
+
+    pub fn list_running_exes() -> Vec<String> {
+        let mut out = Vec::with_capacity(128);
+        unsafe {
+            let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
+                return out;
+            };
+            let mut entry = PROCESSENTRY32W {
+                dwSize: size_of::<PROCESSENTRY32W>() as u32,
+                ..Default::default()
+            };
+            if Process32FirstW(snap, &mut entry).is_ok() {
+                loop {
+                    let end = entry
+                        .szExeFile
+                        .iter()
+                        .position(|&c| c == 0)
+                        .unwrap_or(entry.szExeFile.len());
+                    if end > 0 {
+                        out.push(String::from_utf16_lossy(&entry.szExeFile[..end]));
+                    }
+                    if Process32NextW(snap, &mut entry).is_err() {
+                        break;
+                    }
+                }
+            }
+            let _ = CloseHandle(snap);
+        }
+        out
+    }
 }
 
 #[cfg(test)]
@@ -396,7 +564,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn fullscreen_game_switches_and_restores_on_exit() {
+    fn fullscreen_game_stays_active_on_alt_tab_and_restores_only_on_process_exit() {
         let cfg = AutomationConfig::default();
         let mut engine = GameDetectEngine::default();
 
@@ -423,41 +591,134 @@ mod tests {
             }
         ));
 
-        // Returning to desktop / non-game restores Balanced
+        // Alt-Tabbing to desktop / browser while game is still running MUST keep Performance
         let desktop = ForegroundAppEvent {
             exe_name: "notepad.exe".into(),
             is_fullscreen: false,
         };
         assert_eq!(
             engine.evaluate(&desktop, &cfg, ProfileId::Performance),
+            GameDetectDecision::NoChange
+        );
+        assert_eq!(
+            engine.evaluate_running_processes(
+                &["explorer.exe".into(), "Cyberpunk2077.exe".into()],
+                &cfg,
+                ProfileId::Performance
+            ),
+            GameDetectDecision::NoChange
+        );
+
+        // Returning to the game after Alt-Tab MUST NOT re-trigger switch or OSD
+        assert_eq!(
+            engine.evaluate(&game, &cfg, ProfileId::Performance),
+            GameDetectDecision::NoChange
+        );
+
+        // Once the game process actually exits, restore Balanced
+        assert_eq!(
+            engine.evaluate_running_processes(
+                &["explorer.exe".into(), "notepad.exe".into()],
+                &cfg,
+                ProfileId::Performance
+            ),
             GameDetectDecision::RestoreProfile(ProfileId::Balanced)
         );
     }
 
     #[test]
-    fn manual_exe_rule_overrides_windowed_app() {
+    fn manual_exe_rule_stays_active_on_alt_tab_and_detects_background_launch() {
         let mut cfg = AutomationConfig::default();
         cfg.app_rules.push(AppProfileRule {
-            exe_name: "blender.exe".into(),
-            profile: ProfileId::Custom,
+            exe_name: "RustClient.exe".into(),
+            profile: ProfileId::Performance,
             enabled: true,
         });
         let mut engine = GameDetectEngine::default();
-        let ev = ForegroundAppEvent {
-            exe_name: "Blender.exe".into(),
-            is_fullscreen: false,
-        };
+
+        // Background process check activates rule even without focus event
         assert!(matches!(
-            engine.evaluate(&ev, &cfg, ProfileId::Silent),
+            engine.evaluate_running_processes(
+                &["explorer.exe".into(), "RustClient.exe".into()],
+                &cfg,
+                ProfileId::Balanced
+            ),
             GameDetectDecision::SwitchProfile {
-                profile: ProfileId::Custom,
+                profile: ProfileId::Performance,
                 ..
             }
         ));
+
+        // Alt-Tab to browser while RustClient.exe is running stays Performance
+        let chrome = ForegroundAppEvent {
+            exe_name: "chrome.exe".into(),
+            is_fullscreen: false,
+        };
+        assert_eq!(
+            engine.evaluate(&chrome, &cfg, ProfileId::Performance),
+            GameDetectDecision::NoChange
+        );
+        assert_eq!(
+            engine.evaluate_running_processes(
+                &["chrome.exe".into(), "RustClient.exe".into()],
+                &cfg,
+                ProfileId::Performance
+            ),
+            GameDetectDecision::NoChange
+        );
+
+        // Process closes -> restores Balanced
+        assert_eq!(
+            engine.evaluate_running_processes(&["chrome.exe".into()], &cfg, ProfileId::Performance),
+            GameDetectDecision::RestoreProfile(ProfileId::Balanced)
+        );
     }
 
     #[test]
-    fn manual_override_prevents_game_exit_from_reverting_profile() {
+    fn already_on_target_profile_is_silent_noop_on_launch_alt_tab_and_exit() {
+        let mut cfg = AutomationConfig::default();
+        cfg.app_rules.push(AppProfileRule {
+            exe_name: "RustClient.exe".into(),
+            profile: ProfileId::Performance,
+            enabled: true,
+        });
+        let mut engine = GameDetectEngine::default();
+        let game = ForegroundAppEvent {
+            exe_name: "RustClient.exe".into(),
+            is_fullscreen: true,
+        };
+        let desktop = ForegroundAppEvent {
+            exe_name: "explorer.exe".into(),
+            is_fullscreen: false,
+        };
+
+        // User already manually selected Performance before launching RustClient.exe
+        assert_eq!(
+            engine.evaluate(&game, &cfg, ProfileId::Performance),
+            GameDetectDecision::NoChange
+        );
+        // Alt-Tab out and back in -> still zero switches / zero OSD spam
+        assert_eq!(
+            engine.evaluate(&desktop, &cfg, ProfileId::Performance),
+            GameDetectDecision::NoChange
+        );
+        assert_eq!(
+            engine.evaluate(&game, &cfg, ProfileId::Performance),
+            GameDetectDecision::NoChange
+        );
+        // Game exits -> stays on Performance (never drops back to Balanced)
+        assert_eq!(
+            engine.evaluate_running_processes(
+                &["explorer.exe".into()],
+                &cfg,
+                ProfileId::Performance
+            ),
+            GameDetectDecision::NoChange
+        );
+    }
+
+    #[test]
+    fn manual_override_during_game_suppresses_retrigger_until_process_exits() {
         let cfg = AutomationConfig::default();
         let mut engine = GameDetectEngine::default();
 
@@ -473,10 +734,10 @@ mod tests {
             }
         ));
 
-        // User manually chooses Custom while game was active
+        // User manually chooses Custom (or re-confirms Performance) while game is running
         engine.on_manual_override();
 
-        // Alt-tabbing out must NOT revert back to Balanced
+        // Alt-Tabbing out and back into the same still-running game must NOT re-trigger or revert
         let desktop = ForegroundAppEvent {
             exe_name: "notepad.exe".into(),
             is_fullscreen: false,
@@ -485,6 +746,25 @@ mod tests {
             engine.evaluate(&desktop, &cfg, ProfileId::Custom),
             GameDetectDecision::NoChange
         );
+        assert_eq!(
+            engine.evaluate(&game, &cfg, ProfileId::Custom),
+            GameDetectDecision::NoChange
+        );
+
+        // Exiting the game clears the session without reverting the user's manual Custom choice
+        assert_eq!(
+            engine.evaluate_running_processes(&["notepad.exe".into()], &cfg, ProfileId::Custom),
+            GameDetectDecision::NoChange
+        );
+
+        // Launching the game again later works normally
+        assert!(matches!(
+            engine.evaluate(&game, &cfg, ProfileId::Balanced),
+            GameDetectDecision::SwitchProfile {
+                profile: ProfileId::Performance,
+                ..
+            }
+        ));
     }
 
     #[test]

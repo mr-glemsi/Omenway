@@ -39,7 +39,7 @@
   "dc_dim_kbd": "Pilde klavye ışığını kıs / kapat",
   "game_detect": "Tam ekran oyunları otomatik algıla",
   "omen_key": "Omen donanım tuşunu yakala",
-  "osd_enable": "Minimal şeffaf OSD bildirimi göster",
+  "osd_enable": "Plan değişim bildirimlerini göster (sağ üst)",
   "theme_label": "Tema",
   "theme_system": "Sistem",
   "theme_dark": "Koyu",

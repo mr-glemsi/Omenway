@@ -39,7 +39,7 @@
   "dc_dim_kbd": "Tastatur im Akkubetrieb dimmen/ausschalten",
   "game_detect": "Vollbild-Spiele automatisch erkennen",
   "omen_key": "OMEN-Taste abfangen",
-  "osd_enable": "Minimales Click-Through-OSD anzeigen",
+  "osd_enable": "Profilwechsel-Benachrichtigungen anzeigen (oben rechts)",
   "theme_label": "Design",
   "theme_system": "System",
   "theme_dark": "Dunkel",

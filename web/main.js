@@ -592,12 +592,12 @@
     };
   });
 
-  // Automations listeners
+  // Automations listeners (synced across Automations & Settings tabs)
   document.querySelectorAll('[data-auto]').forEach((row) => {
     row.onclick = () => {
       const k = row.dataset.auto;
       S.auto[k] = !S.auto[k];
-      row.querySelector('.switch').classList.toggle('on', S.auto[k]);
+      document.querySelectorAll(`[data-auto="${k}"] .switch`).forEach((sw) => sw.classList.toggle('on', S.auto[k]));
       send('save_automations', S.auto);
     };
   });
